@@ -97,8 +97,6 @@ plt.grid(alpha=0.3)
 plt.savefig(f"{folder}/soil_quality_comparison.png", dpi=200)
 plt.close()
 
-
-# 6. Compare number of fields
 plt.figure(figsize=(10, 5))
 
 plt.plot(years, field_counts, marker="o", color="blue")
@@ -111,8 +109,6 @@ plt.grid(alpha=0.3)
 plt.savefig(f"{folder}/field_count_comparison.png", dpi=200)
 plt.close()
 
-
-# 7. Save comparison data
 with open(f"{folder}/soil_quality_summary.csv", "w", newline="") as f:
     writer = csv.writer(f)
     writer.writerow(["year", "number_of_fields", "mean_soil_quality"])
