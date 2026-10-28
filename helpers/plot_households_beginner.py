@@ -1,7 +1,7 @@
 import csv
 
 files = [
-    ('NumberOfHousehold.csv', 'Simulated', 'blue'),
+   ('outputs/NumberOfHousehold.csv', 'Simulated', 'blue'),
     ('data/target_data.csv', 'Observed', 'red')
 ]
 
