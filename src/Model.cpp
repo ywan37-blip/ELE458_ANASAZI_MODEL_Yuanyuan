@@ -260,6 +260,7 @@ void AnasaziModel::initAgents()
 
 void AnasaziModel::doPerTick()
 {
+	std::cout << "Year " << year << " starting, " << context.size() << " households" << std::endl;
 	updateLocationProperties(); //yeild and water
 	writeOutputToFile(); // all the ouputs to all the files
 	year++;

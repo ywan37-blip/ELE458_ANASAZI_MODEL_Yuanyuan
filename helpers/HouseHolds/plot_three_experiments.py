@@ -4,10 +4,12 @@ from pathlib import Path
 
 folder = Path("parameter_tests")
 
+folder = Path(__file__).resolve().parent
+
 experiments = [
-    ("Baseline", folder / "baseline_outputs/households_baseline.csv", "#2563eb"),
-    ("A: Harvest = 0.65", folder / "experiment_A_outputs/households_A.csv", "#ea580c"),
-    ("B: Fertility = 0.15", folder / "experiment_B_outputs/households_B.csv", "#16a34a"),
+    ("Baseline", folder / "households_baseline.csv", "#2563eb"),
+    ("A: Harvest = 0.65", folder / "households_A.csv", "#ea580c"),
+    ("B: Fertility = 0.15", folder / "households_B.csv", "#16a34a"),
 ]
 
 series = []
