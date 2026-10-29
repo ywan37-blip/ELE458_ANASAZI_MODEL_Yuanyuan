@@ -1,5 +1,5 @@
 % Heat map of household residences over the full simulation between 800-1300
-clear; clc; close all;
+clear;
 cMax = 10;                                 
 
 T = readtable('household.csv');

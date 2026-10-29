@@ -2,7 +2,7 @@
 % Mean stored maize per household and average number of households
 % in 25-year intervals
 
-clear; clc;
+clear;
 
 T = readtable('household.csv');
 binWidth = 25;
