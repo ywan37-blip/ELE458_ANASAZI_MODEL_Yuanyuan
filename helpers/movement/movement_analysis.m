@@ -1,0 +1,62 @@
+clear;
+scriptDir = fileparts(mfilename('fullpath'));
+projectDir = fileparts(fileparts(scriptDir));
+dataDir = fullfile(projectDir, 'outputs');
+outDir=fullfile(scriptDir,'figures','movement'); if ~exist(outDir,'dir'),mkdir(outDir);end
+H=readtable(fullfile(dataDir,'household.csv'));
+H=sortrows(H,{'id','year'});
+idx=find(diff(H.id)==0 & diff(H.year)==1); j=idx+1;
+yr=H.year(j); id=H.id(j);
+dHouse=hypot(H.house_x(j)-H.house_x(idx),H.house_y(j)-H.house_y(idx))*100;
+ dField=hypot(H.field_x(j)-H.field_x(idx),H.field_y(j)-H.field_y(idx))*100;
+hMove=dHouse>0; fMove=dField>0; anyMove=hMove|fMove;
+allYears=(min(H.year):max(H.year))'; nY=numel(allYears);
+observed=accumarray(yr-min(allYears)+1,1,[nY 1],@sum,0);
+hCount=accumarray(yr-min(allYears)+1,double(hMove),[nY 1],@sum,0);
+fCount=accumarray(yr-min(allYears)+1,double(fMove),[nY 1],@sum,0);
+aCount=accumarray(yr-min(allYears)+1,double(anyMove),[nY 1],@sum,0);
+hRate=100*hCount./max(observed,1); fRate=100*fCount./max(observed,1);
+aRate=100*aCount./max(observed,1);
+win=25;
+figure('Color','w');tiledlayout(2,1);
+nexttile;plot(allYears,hCount,'LineWidth',1);hold on;plot(allYears,fCount,'LineWidth',1);plot(allYears,aCount,'LineWidth',1);grid on;legend('Residence','Field','Either','Location','best');ylabel('Moves per year');title('Annual movement events');
+nexttile;plot(allYears,hRate);hold on;plot(allYears,fRate);plot(allYears,aRate,'k','LineWidth',1.2);grid on;legend('Residence','Field','Either');xlabel('Year (AD)');ylabel('% of tracked households');title('Moves normalised by observed household transitions');
+exportgraphics(gcf,fullfile(outDir,'01_annual_moves.png'),'Resolution',200);
+figure('Color','w');plot(allYears,movmean(aRate,win,'omitnan'),'k','LineWidth',1.5);hold on;plot(allYears,movmean(hRate,win,'omitnan'));plot(allYears,movmean(fRate,win,'omitnan'));grid on;
+legend('Either','Residence','Field','Location','best');xlabel('Year (AD)');ylabel(sprintf('%d-year mean move rate (%%)',win));title('Smoothed movement frequency');
+exportgraphics(gcf,fullfile(outDir,'02_moving_rate.png'),'Resolution',200);
+figure('Color','w');tiledlayout(1,2);
+nexttile;histogram(dHouse(hMove)/100,35);xlabel('Residence displacement (cells)');ylabel('Number of moves');title('Residence move lengths');grid on;
+nexttile;histogram(dField(fMove)/100,35);xlabel('Field displacement (cells)');ylabel('Number of moves');title('Field move lengths');grid on;
+exportgraphics(gcf,fullfile(outDir,'03_distance_histograms.png'),'Resolution',200);
+figure('Color','w');tiledlayout(1,2);
+nexttile;histogram(dHouse(hMove)/100,'Normalization','cdf');xlabel('Residence displacement (cells)');ylabel('Cumulative fraction');title('Residence moves: cumulative distance');grid on;
+nexttile;histogram(dField(fMove)/100,'Normalization','cdf');xlabel('Field displacement (cells)');ylabel('Cumulative fraction');title('Field moves: cumulative distance');grid on;
+exportgraphics(gcf,fullfile(outDir,'04_distance_cdf.png'),'Resolution',200);
+meanH=accumarray(yr(hMove)-min(allYears)+1,dHouse(hMove)/100,[nY 1],@mean,NaN);
+meanF=accumarray(yr(fMove)-min(allYears)+1,dField(fMove)/100,[nY 1],@mean,NaN);
+figure('Color','w');plot(allYears,movmean(meanH,25,'omitnan'),'LineWidth',1.3);hold on;plot(allYears,movmean(meanF,25,'omitnan'),'LineWidth',1.3);grid on;legend('Residence','Field');xlabel('Year (AD)');ylabel('Mean displacement (cells)');title('25-year smoothed mean move distance (years without moves omitted)');
+exportgraphics(gcf,fullfile(outDir,'05_distance_over_time.png'),'Resolution',200);
+figure('Color','w');tiledlayout(2,1);
+nexttile;scatter(H.house_x,H.house_y,3,H.year,'.');axis equal tight;grid on;colorbar;title('All observed residence locations, coloured by year');xlabel('X cell');ylabel('Y cell');
+nexttile;scatter(H.field_x,H.field_y,3,H.year,'.');axis equal tight;grid on;colorbar;title('All observed field locations, coloured by year');xlabel('X cell');ylabel('Y cell');
+exportgraphics(gcf,fullfile(outDir,'06_all_locations.png'),'Resolution',200);
+figure('Color','w');tiledlayout(1,2);
+nexttile;histogram(H.age(j(anyMove)), 'BinWidth',2);xlabel('Household age (years)');ylabel('Movement events');title('Ages of movers');grid on;
+nexttile;histogram(H.maize(idx(anyMove)),35);xlabel('Maize storage before move (kg)');ylabel('Movement events');title('Storage preceding movement');grid on;
+exportgraphics(gcf,fullfile(outDir,'07_mover_characteristics.png'),'Resolution',200);
+[idUni,~,ii]=unique(id); totals=accumarray(ii,double(anyMove)); exposure=accumarray(ii,1);
+figure('Color','w');tiledlayout(1,2);
+nexttile;histogram(totals,'BinMethod','integers');xlabel('Recorded moves per household');ylabel('Households');title('Per-ID observed move counts');grid on;
+nexttile;scatter(exposure,totals,8,'filled');xlabel('Consecutive-year transitions observed');ylabel('Recorded moves');title('Movement vs observation duration');grid on;
+exportgraphics(gcf,fullfile(outDir,'08_household_move_counts.png'),'Resolution',200);
+T=table(allYears,observed,hCount,fCount,aCount,hRate,fRate,aRate,meanH,meanF,...
+'VariableNames',{'year','tracked_transitions','residence_moves','field_moves','either_moves','residence_move_pct','field_move_pct','either_move_pct','mean_residence_distance_cells','mean_field_distance_cells'});
+writetable(T,fullfile(scriptDir,'movement_annual_summary.csv'));
+events=table(yr,id,H.house_x(idx),H.house_y(idx),H.house_x(j),H.house_y(j),...
+H.field_x(idx),H.field_y(idx),H.field_x(j),H.field_y(j),...
+dHouse/100,dField/100,hMove,fMove,H.maize(idx),H.age(idx),...
+'VariableNames',{'year','id','old_house_x','old_house_y','new_house_x','new_house_y','old_field_x','old_field_y','new_field_x','new_field_y','residence_distance_cells','field_distance_cells','residence_moved','field_moved','maize_before','age_before'});
+writetable(events(anyMove,:),fullfile(scriptDir,'movement_events.csv'));
+fprintf('Tracked transitions: %d | Residence moves: %d | Field moves: %d | Either: %d\n',numel(idx),sum(hMove),sum(fMove),sum(anyMove));
+fprintf('Created graphs in %s\n',outDir);
