@@ -3,9 +3,9 @@ modelDir  = fullfile(getenv('HOME'), 'Documents', 'ELE458 multi agent systems', 
                      'Model&coursework', 'Model', 'anasazi-model');
 outputDir = fullfile(modelDir, 'outputs');   % household.csv
 dataDir   = fullfile(modelDir, 'data');      % map.csv
-runModelFirst = false;
+runModelFirst = true;
 
-runPython = true;
+runPython = false;
 pythonExe = 'python3';
 
 %% checks

@@ -8,7 +8,7 @@ T = readtable('household.csv');
 binWidth = 25;
 
 starts = min(T.year):binWidth:max(T.year);
-if max(T.year) - starts(end) + 1 < binWidth/2
+if numel(starts) > 1 && max(T.year) - starts(end) + 1 < binWidth/2
     starts(end) = [];
 end
 ends = [starts(2:end) - 1, max(T.year)];
@@ -37,7 +37,7 @@ ax.YColor = 'k';
 yyaxis right
 plot(avgHouses, '-o', 'Color', cyan, 'LineWidth', 1.8, 'MarkerFaceColor', cyan);
 ylabel('Average number of households');
-ylim([0, max(avgHouses) * 1.1]);
+ylim([0, max([1, avgHouses]) * 1.1]);
 ax.YColor = 'k';
 
 xticks(1:n);
