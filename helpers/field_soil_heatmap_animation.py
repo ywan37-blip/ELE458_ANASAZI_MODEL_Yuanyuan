@@ -14,8 +14,8 @@ frames[0].save(
     folder / "field_soil_animation.gif",
     save_all=True,
     append_images=frames[1:],
-    duration=650,   # 650 milliseconds per frame
-    loop=0,         # Repeat indefinitely
+    duration=650,   
+    loop=0,        
     optimize=True
 )
 
