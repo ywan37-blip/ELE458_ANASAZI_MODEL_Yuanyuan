@@ -35,7 +35,7 @@ mean_qualities = []
 first_year = min(int(row["year"]) for row in households)
 last_year = max(int(row["year"]) for row in households)
 
-for year in range(first_year, last_year + 1, 25):
+for year in range(first_year, last_year + 1):
 
     field_x = []
     field_y = []
@@ -58,6 +58,9 @@ for year in range(first_year, last_year + 1, 25):
     years.append(year)
     field_counts.append(len(qualities))
     mean_qualities.append(np.mean(qualities))
+
+    if (year - first_year) % 25 != 0:
+        continue
 
     fig, ax = plt.subplots(figsize=(8, 9))
 
@@ -87,8 +90,7 @@ for year in range(first_year, last_year + 1, 25):
 
 plt.figure(figsize=(10, 5))
 
-plt.plot(years, mean_qualities,
-         marker="o", label="Field soil quality")
+plt.plot(years, mean_qualities, label="Field soil quality")
 
 plt.axhline(np.nanmean(soil),
             color="red", linestyle="--",
@@ -106,7 +108,7 @@ plt.close()
 
 plt.figure(figsize=(10, 5))
 
-plt.plot(years, field_counts, marker="o", color="blue")
+plt.plot(years, field_counts, color="blue")
 
 plt.xlabel("Year")
 plt.ylabel("Number of fields")
