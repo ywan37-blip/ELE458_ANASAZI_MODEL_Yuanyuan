@@ -3,19 +3,20 @@ modelDir  = fullfile(getenv('HOME'), 'Documents', 'ELE458 multi agent systems', 
                      'Model&coursework', 'Model', 'anasazi-model');
 outputDir = fullfile(modelDir, 'outputs');   % household.csv
 dataDir   = fullfile(modelDir, 'data');      % map.csv
+
 runModelFirst = true;
 
-runPython = false;
+runPython = true;
 pythonExe = 'python3';
 
 %% checks
 scriptDir = fileparts(mfilename('fullpath'));
 
-graphDir = fullfile(scriptDir, 'graph_outputs');   % every graph gets saved here
+graphDir = fullfile(scriptDir, 'graph_outputs'); 
 if ~isfolder(graphDir)
     mkdir(graphDir);
 end
-setappdata(0, 'run_graphs_graphDir', graphDir);    % survives the scripts' "clear"
+setappdata(0, 'run_graphs_graphDir', graphDir);
 
 
 needed = {fullfile(scriptDir, 'householdheatmaps.m'), fullfile(scriptDir, 'foodgraphs.m'), ...
@@ -63,16 +64,15 @@ setappdata(0, 'run_graphs_images', pythonImages);
 
 
 %% ---- run the graphs -------------------------------------------------------
-% The scripts call "clear", which would wipe this file's variables. Anything
-% needed afterwards is stored with setappdata, which "clear" doesn't touch.
+
 setappdata(0, 'run_graphs_startDir', pwd);
 
-addpath(scriptDir);   % so the scripts can be called by name
-addpath(dataDir);     % so readtable('map.csv') finds it
-cd(outputDir);        % so readtable('household.csv') finds it
+addpath(scriptDir);   
+addpath(dataDir);  
+cd(outputDir);    
 
 fprintf('household heat map');
-householdheatmaps     % runs first because it does "close all"
+householdheatmaps   
 
 fprintf('food graph');
 foodgraphs
