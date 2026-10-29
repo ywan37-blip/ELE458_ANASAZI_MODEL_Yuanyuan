@@ -1,8 +1,14 @@
 import csv
+import sys
+from pathlib import Path
+
+output_folder = Path(sys.argv[1]) if len(sys.argv) > 1 else Path('outputs')
+save_folder = Path(sys.argv[2]) if len(sys.argv) > 2 else output_folder
+save_folder.mkdir(parents=True, exist_ok=True)
 
 files = [
-    ('NumberOfHousehold.csv', 'Simulated', 'blue'),
-    ('data/target_data.csv', 'Observed', 'red')
+    (output_folder / 'NumberOfHousehold.csv', 'Simulated', 'blue'),
+    (Path('data') / 'target_data.csv', 'Observed', 'red')
 ]
 
 data = []
@@ -53,10 +59,9 @@ for number in [1, 2]:
     picture.append('</svg>')
 
     if number == 1:
-        name = 'households_simulated.svg'
+        name = save_folder / 'households_simulated.svg'
     else:
-        name = 'households_comparison.svg'
-
+        name = save_folder / 'households_comparison.svg'
     with open(name, 'w') as f:
         f.write('\n'.join(picture))
 
