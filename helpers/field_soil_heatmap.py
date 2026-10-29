@@ -1,11 +1,14 @@
 import csv
 import os
+import sys
 import numpy as np
 import matplotlib.pyplot as plt
 
+run_folder = sys.argv[1] if len(sys.argv) > 1 else "outputs/baseline" 
+save_folder = sys.argv[2] if len(sys.argv) > 2 else run_folder
 soil = np.full((120, 80), np.nan)
 
-with open("outputs/baseline/cells.csv", newline="") as f:
+with open(f"{run_folder}/cells.csv", newline="") as f:
     reader = csv.DictReader(f)
 
     for row in reader:
@@ -16,20 +19,23 @@ with open("outputs/baseline/cells.csv", newline="") as f:
 
 households = []
 
-with open("outputs/baseline/household.csv", newline="") as f:
+with open(f"{run_folder}/household.csv", newline="") as f:
     reader = csv.DictReader(f)
 
     for row in reader:
         households.append(row)
 
-folder = "outputs/baseline/field_soil_heatmaps"
+folder = f"{save_folder}/field_soil_heatmaps"
 os.makedirs(folder, exist_ok=True)
 
 years = []
 field_counts = []
 mean_qualities = []
 
-for year in range(800, 1051, 25):
+first_year = min(int(row["year"]) for row in households)
+last_year = max(int(row["year"]) for row in households)
+
+for year in range(first_year, last_year + 1):
 
     field_x = []
     field_y = []
@@ -52,6 +58,9 @@ for year in range(800, 1051, 25):
     years.append(year)
     field_counts.append(len(qualities))
     mean_qualities.append(np.mean(qualities))
+
+    if (year - first_year) % 25 != 0:
+        continue
 
     fig, ax = plt.subplots(figsize=(8, 9))
 
@@ -81,8 +90,7 @@ for year in range(800, 1051, 25):
 
 plt.figure(figsize=(10, 5))
 
-plt.plot(years, mean_qualities,
-         marker="o", label="Field soil quality")
+plt.plot(years, mean_qualities, label="Field soil quality")
 
 plt.axhline(np.nanmean(soil),
             color="red", linestyle="--",
@@ -100,7 +108,7 @@ plt.close()
 
 plt.figure(figsize=(10, 5))
 
-plt.plot(years, field_counts, marker="o", color="blue")
+plt.plot(years, field_counts, color="blue")
 
 plt.xlabel("Year")
 plt.ylabel("Number of fields")
