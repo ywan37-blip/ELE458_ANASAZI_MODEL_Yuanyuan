@@ -153,3 +153,14 @@ $(OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp
 $(TARGET): $(OBJS)
 	$(LINK_CXX) $^ -o $@ $(BOOST_LIBS) $(REPAST_HPC_LIB) $(LDFLAGS)
 
+
+
+# Build and run tests
+.PHONY: test
+
+test: compile bin/tests.exe
+	./bin/tests.exe
+
+bin/tests.exe: tests/TestMain.cpp tests/Tests.cpp tests/ModelTest.cpp tests/Tests.h | createfolders
+	$(CXX) $(CXXFLAGS) -Wall -Wextra tests/TestMain.cpp tests/Tests.cpp tests/ModelTest.cpp -o bin/tests.exe
+
