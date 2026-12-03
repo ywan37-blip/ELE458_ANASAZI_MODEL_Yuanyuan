@@ -54,6 +54,15 @@ AnasaziModel::AnasaziModel(std::string propsFile, int argc, char** argv, boost::
 	boardSizeX = repast::strToInt(props->getProperty("board.size.x"));
 	boardSizeY = repast::strToInt(props->getProperty("board.size.y"));
 
+	testMode = props->contains("test.mode") ? repast::strToInt(props->getProperty("test.mode")) : 0;
+	winX = testMode ? repast::strToInt(props->getProperty("test.window.x")) : 0;
+	winY = testMode ? repast::strToInt(props->getProperty("test.window.y")) : 0;
+	winW = testMode ? repast::strToInt(props->getProperty("test.window.width")) : boardSizeX;
+	winH = testMode ? repast::strToInt(props->getProperty("test.window.height")) : boardSizeY;
+
+	testFixedHarvest = props->contains("test.fixed.harvest") ? repast::strToDouble(props->getProperty("test.fixed.harvest")) : 0.0;
+	testFixedSoil    = props->contains("test.fixed.soil")    ? repast::strToDouble(props->getProperty("test.fixed.soil"))    : 0.0;
+
 	initializeRandom(*props, comm);
 	repast::Point<double> origin(0,0);
 	repast::Point<double> extent(boardSizeX, boardSizeY);
@@ -154,13 +163,23 @@ void AnasaziModel::initAgents()
 {
 	int rank = repast::RepastProcess::instance()->rank();
 
+	if (testMode != 0 &&
+	    (winX < 0 || winY < 0 || winW < 1 || winH < 1 ||
+	     winX + winW > boardSizeX || winY + winH > boardSizeY))
+	{
+		std::cerr << "test.window.* is outside the board" << std::endl;
+		exit(1);
+	}
+
 	int LocationID = 0;
 	for(int i=0; i<boardSizeX; i++ )
 	{
 		for(int j=0; j<boardSizeY; j++)
 		{
 			repast::AgentId id(LocationID, rank, 1);
-			Location* agent = new Location(id, soilGen->next());
+			double soil = soilGen->next();   // always draw, so the random stream stays aligned
+			if (testMode != 0 && testFixedSoil > 0 && inWindow(i, j)) soil = testFixedSoil;
+			Location* agent = new Location(id, soil);
 			locationContext.addAgent(agent);
 			locationSpace->moveTo(id, repast::Point<int>(i, j));
 			LocationID++;
@@ -171,6 +190,13 @@ void AnasaziModel::initAgents()
 	readCsvWater();
 	readCsvPdsi();
 	readCsvHydro();
+
+	if (testMode != 0)
+	{
+	for (int i = winX; i < winX + winW; i++)
+		for (int j = winY; j < winY + winH; j++)
+			windowCells.insert(locationSpace->getObjectAt(repast::Point<int>(i, j)));
+	}
 
 
 	if (viewerOutput)
@@ -200,9 +226,20 @@ void AnasaziModel::initAgents()
 
 
 	int noOfAgents  = repast::strToInt(props->getProperty("count.of.agents"));
-	repast::IntUniformGenerator xGen = repast::IntUniformGenerator(repast::Random::instance()->createUniIntGenerator(0,boardSizeX-1));
-	repast::IntUniformGenerator yGen = repast::IntUniformGenerator(repast::Random::instance()->createUniIntGenerator(0,boardSizeY-1));
-	for(int i=0; i<noOfAgents; i++)
+	if (testMode == 1) noOfAgents = 0;
+	if (testMode == 2) {
+		noOfAgents = 1;
+		enableFission = true;  // Change to true when you want fission enabled
+	}
+	int xMin = 0, xMax = boardSizeX - 1, yMin = 0, yMax = boardSizeY - 1;
+	if (testMode != 0)
+	{
+		xMin = winX; xMax = winX + winW - 1;
+		yMin = winY; yMax = winY + winH - 1;
+	}
+	repast::IntUniformGenerator xGen = repast::IntUniformGenerator(repast::Random::instance()->createUniIntGenerator(xMin, xMax));
+	repast::IntUniformGenerator yGen = repast::IntUniformGenerator(repast::Random::instance()->createUniIntGenerator(yMin, yMax));
+		for(int i=0; i<noOfAgents; i++)
 	{
 		repast::AgentId id(houseID, rank, 2);
 		int initAge = initAgeGen->next();
@@ -227,6 +264,34 @@ void AnasaziModel::initAgents()
 	}
 
 	updateLocationProperties();
+
+	if (testMode != 0)
+	{
+		double best = 0;
+		int ok = 0;
+		for (std::unordered_set<Location*>::const_iterator it = windowCells.begin(); it != windowCells.end(); ++it)
+		{
+			double e = (double)(*it)->getExpectedYield();
+			if (e > best) best = e;
+			if (e >= param.householdNeed) ok++;
+		}
+		std::cout << "TEST MODE " << testMode << " window (" << winX << "," << winY << ") "
+	        	  << winW << "x" << winH << " cells " << windowCells.size()
+	        	  << " fixedHarvest " << testFixedHarvest << " fixedSoil " << testFixedSoil
+	        	  << " best " << best << " meetingNeed " << ok << std::endl;
+	}
+
+	{
+		std::ofstream good(outputdir + "/good_cells.csv");
+		for (int i = 0; i < boardSizeX; i++)
+			for (int j = 0; j < boardSizeY; j++)
+			{
+				Location* l = locationSpace->getObjectAt(repast::Point<int>(i, j));
+				if ((double)l->getExpectedYield() >= param.householdNeed)
+					good << i << "," << j << "," << l->getExpectedYield() << "\n";
+			}
+		good.close();
+	}
 
 	repast::SharedContext<Household>::const_iterator local_agents_iter = context.begin();
 	repast::SharedContext<Household>::const_iterator local_agents_end = context.end();
@@ -256,6 +321,17 @@ void AnasaziModel::initAgents()
 			fieldSearch(household);
 		}
 	}
+}
+
+bool AnasaziModel::inWindow(int x, int y) const
+{
+	return testMode == 0 ||
+	       (x >= winX && x < winX + winW && y >= winY && y < winY + winH);
+}
+
+bool AnasaziModel::isActive(Location* loc) const
+{
+	return testMode == 0 || windowCells.count(loc) > 0;
 }
 
 void AnasaziModel::doPerTick()
@@ -706,8 +782,15 @@ void  AnasaziModel::updateLocationProperties()
 			int mz = locationList[0]->getMaizeZone();
 			int z = locationList[0]->getZone();
 			int y = yieldFromPdsi(z,mz);
-			locationList[0]->calculateYield(y, param.harvestAdjustment, yieldGen->next());
-		}
+			double noise = yieldGen->next();   // always draw, so the random stream stays aligned
+			Location* loc = locationList[0];
+			if (testMode != 0 && testFixedHarvest > 0 && isActive(loc))
+			{
+				// fixed climate: same expected harvest every year, still scaled by soil quality
+				y = (int)(testFixedHarvest / param.harvestAdjustment + 0.5);
+				noise = 0.0;
+			}
+			loc->calculateYield(y, param.harvestAdjustment, noise);		}
 	}
 }
 
@@ -728,7 +811,7 @@ void AnasaziModel::updateHouseholdProperties()
         }
         else
         {
-            if(household->fission(param.minFissionAge,param.maxFissionAge, fissionGen->next(), param.fertilityProbability))
+            if(enableFission && household->fission(param.minFissionAge,param.maxFissionAge, fissionGen->next(), param.fertilityProbability))
             {
                 int rank = repast::RepastProcess::instance()->rank();
                 repast::AgentId id(houseID, rank, 2);
@@ -771,6 +854,7 @@ bool AnasaziModel::fieldSearch(Household* household)
 	int maxRangeX = std::max(std::abs(houseIntLocation[0] - boardSizeX), houseIntLocation[0]);
 	int maxRangeY = std::max(std::abs(houseIntLocation[1] - boardSizeY), houseIntLocation[1]);
 	int maxRange = std::max(maxRangeX, maxRangeY);
+	if (testMode != 0) maxRange = std::max(winW, winH);
 
 	for(int range=1; range<=maxRange; range++) {
 		moore2DQuery.query(houseIntLocation, range, false, neighbouringLocations);
@@ -789,6 +873,7 @@ bool AnasaziModel::fieldSearch(Household* household)
 					return false;
 				}
 			}
+			return true; //field found within 10 cells, nothing more to do
 		}
 	}
 	// Field not found, then remove household
@@ -798,6 +883,11 @@ bool AnasaziModel::fieldSearch(Household* household)
 
 void AnasaziModel::removeHousehold(Household* household)
 {
+	//std::cout << "REMOVED household, tick "
+         // << repast::RepastProcess::instance()->getScheduleRunner().currentTick()
+         // << ", old age: " << household->death()
+         // << ", had field: " << (household->getAssignedField() != NULL) << std::endl;
+
 	repast::AgentId id = household->getId();
 
 	std::vector<int> houseIntLocation;
@@ -838,6 +928,7 @@ bool AnasaziModel::relocateHousehold(Household* household)
 	int maxRangeX = std::max(std::abs(fieldIntLocation[0] - boardSizeX), fieldIntLocation[0]);
 	int maxRangeY = std::max(std::abs(fieldIntLocation[1] - boardSizeY), fieldIntLocation[1]);
 	int maxRange = std::max(maxRangeX, maxRangeY);
+	if (testMode != 0) maxRange = std::max(winW, winH);
 
 	repast::Moore2DGridQuery<Location> moore2DQuery(locationSpace);
 	std::vector<int> futureHouseIntLocation;
@@ -878,7 +969,7 @@ Location* AnasaziModel::searchNeigbourhoodForField(
 			continue;
 		}
 		visitedLocations.insert(tempLoc);
-		if((tempLoc->getState() == 0) && (tempLoc->getExpectedYield() >= param.householdNeed))  
+		if((tempLoc->getState() == 0) && (tempLoc->getExpectedYield() >= param.householdNeed) && isActive(tempLoc))  
 		{
 			// There are no other households living in this location and the expected yield satisfy the household needs
 			newLocation = tempLoc;
@@ -908,7 +999,7 @@ Location* AnasaziModel::searchNeibourhoodforResidence(
 			continue;
 		}
 		visitedLocationsTemp.insert(tempLoc);
-		if((tempLoc->getState() != 2) && (fieldExpectedYield > tempLoc->getExpectedYield()))
+		if((tempLoc->getState() != 2) && (fieldExpectedYield > tempLoc->getExpectedYield()) && isActive(tempLoc))
 		{
 			// The current location is not a field and does not have a greater yield potential than the household's field
 			suitableLocations.push_back(tempLoc);
@@ -925,8 +1016,7 @@ Location* AnasaziModel::searchNeibourhoodforResidence(
 				continue;
 			}
 			visitedLocations.insert(tempLoc);
-			if(tempLoc->getState() != 2)
-			{
+			if(tempLoc->getState() != 2 && isActive(tempLoc))			{
 				// The current location is not a field
 				suitableLocations.push_back(tempLoc);
 			}

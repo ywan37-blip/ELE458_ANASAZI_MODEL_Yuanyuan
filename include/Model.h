@@ -23,6 +23,14 @@ private:
 	int randomSeed;
 	int houseID = 0;
 
+	int testMode, winX, winY, winW, winH;
+	bool enableFission = true;
+	bool inWindow(int x, int y) const;
+	double testFixedHarvest, testFixedSoil;
+
+	std::unordered_set<Location*> windowCells;
+	bool isActive(Location* loc) const;
+
 	//outputvar
 	std::ofstream houseNumout;
 	std::ofstream envOut;
