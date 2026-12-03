@@ -272,6 +272,7 @@ void AnasaziModel::doPerTick()
 	year++;
 	if (useTrustNetwork)        updateTrustNetwork();
 	updateHouseholdProperties(); 
+}
 
 void AnasaziModel::initSchedule(repast::ScheduleRunner& runner)
 {
@@ -982,9 +983,9 @@ Location* AnasaziModel::searchNeibourhoodforResidence(
 		int minElementIndex = std::min_element(minDistances.begin(), minDistances.end()) - minDistances.begin();
 		return suitableLocations[minElementIndex];
 	}
-void AnasaziModel::updateTrustNetwork() {}        // Tocomplete
-void AnasaziModel::updateReactiveEnvironment() {} // Tocomplete
-void AnasaziModel::updateSoilFertility() {}       // TOcomplete
 
 	return newLocation;
 }
+void AnasaziModel::updateTrustNetwork() {}        // Tocomplete
+void AnasaziModel::updateReactiveEnvironment() {} // Tocomplete
+void AnasaziModel::updateSoilFertility() {}       // TOcomplete
