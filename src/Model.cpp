@@ -111,6 +111,9 @@ AnasaziModel::AnasaziModel(std::string propsFile, int argc, char** argv, boost::
 
 	//should we do the additional outputs
 	viewerOutput = (props->getProperty("viewer.output") == "true");
+	useTrustNetwork        = (props->getProperty("feature.trust.network") == "true");
+	useReactiveEnvironment = (props->getProperty("feature.reactive.environment") == "true");
+	useSoilFertility       = (props->getProperty("feature.soil.fertility") == "true");
 
 	//get the outputs dir from properties
 
@@ -123,6 +126,7 @@ AnasaziModel::AnasaziModel(std::string propsFile, int argc, char** argv, boost::
 
 	boost::filesystem::create_directories(outputdir);
 	std::cout << "outputdir='" << outputdir << "' viewerOutput=" << viewerOutput << std::endl;
+	std::cout << "Features: trust=" << useTrustNetwork << " reactive=" << useReactiveEnvironment << " soil=" << useSoilFertility << std::endl;
 
 	string resultFile = props->getProperty("result.file");
 
@@ -337,10 +341,13 @@ bool AnasaziModel::isActive(Location* loc) const
 void AnasaziModel::doPerTick()
 {
 	std::cout << "Year " << year << " starting, " << context.size() << " households" << std::endl;
-	updateLocationProperties(); //yeild and water
-	writeOutputToFile(); // all the ouputs to all the files
+	if (useSoilFertility)       updateSoilFertility();
+	if (useReactiveEnvironment) updateReactiveEnvironment();
+	updateLocationProperties(); 
+	writeOutputToFile(); 
 	year++;
-	updateHouseholdProperties(); //household acts
+	if (useTrustNetwork)        updateTrustNetwork();
+	updateHouseholdProperties(); 
 }
 
 void AnasaziModel::initSchedule(repast::ScheduleRunner& runner)
@@ -1069,3 +1076,6 @@ Location* AnasaziModel::searchNeibourhoodforResidence(
 
 	return newLocation;
 }
+void AnasaziModel::updateTrustNetwork() {}        // Tocomplete
+void AnasaziModel::updateReactiveEnvironment() {} // Tocomplete
+void AnasaziModel::updateSoilFertility() {}       // TOcomplete

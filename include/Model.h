@@ -39,7 +39,7 @@ private:
 
 	std::string outputdir; //adds output of all the files
 	bool viewerOutput; //do you want the additional files
-
+	bool useTrustNetwork, useReactiveEnvironment, useSoilFertility; // feature switches
 	struct Parameters
 	{
 		int startYear;
@@ -137,6 +137,9 @@ public:
 	void writeEnvironment();
 	void writeCellYears();
 	void writeHouseHolds();
+	void updateTrustNetwork();
+	void updateReactiveEnvironment();
+	void updateSoilFertility();
 };
 
 #endif

@@ -28,3 +28,6 @@ result.file = NumberOfHousehold.csv
 
 output.dir = outputs
 viewer.output = true
+feature.trust.network = false
+feature.reactive.environment = false
+feature.soil.fertility = false
