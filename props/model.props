@@ -96,38 +96,46 @@ env.drought.normal = 1.00
 env.drought.wet = 1.20
 env.drought.verywet = 1.40
 
-# Vegetation: growth rate and amount eaten per prey animal (calibrate)
+# Vegetation: growth rate, and loss when tiles are full of prey (calibrate)
 veg.growth = 0.5
-veg.grazing = 0.05
+veg.grazing = 0.3
 
-# Prey per 1 ha tile: start, cap, yearly growth (growth must stay below 2)
-prey.jackrabbit.start = 4.7
-prey.jackrabbit.max = 15
-prey.jackrabbit.growth = 1.5
-# Cottontail start and cap (calibrate)
-prey.cottontail.start = 2.0
-prey.cottontail.max = 8
-prey.cottontail.growth = 1.5
-# Deer start and cap (calibrate); deer breed once a year
+# Prey per 1 ha tile: start, cap (2 per ha = 200 per km2), yearly growth (must stay below 2)
+prey.jackrabbit.start = 1.0
+prey.jackrabbit.max = 2.0
+prey.jackrabbit.growth = 0.5
+# Cottontail (calibrate)
+prey.cottontail.start = 1.0
+prey.cottontail.max = 2.0
+prey.cottontail.growth = 0.5
+# Deer (calibrate); deer breed once a year
 prey.deer.start = 0.05
 prey.deer.max = 0.2
 prey.deer.growth = 0.3
-# How strongly prey move to better tiles (calibrate)
+# Share of each tile's prey that moves each year, and how strongly it picks better tiles
+prey.migration = 0.2
 prey.choosiness = 2.0
 
-# Predators: one count for the whole valley (96 km2 / home ranges)
+# Predators: one count for the whole valley (start from home ranges)
 pred.start = 15
-# Holling type II attack rate and handling time (calibrate)
-pred.attack.rate = 0.1
-pred.handling.time = 0.05
-# New predators per prey eaten, share dying per year (calibrate)
-pred.conversion = 0.01
-pred.mortality = 0.2
-# Predators arriving from outside per year
+# Holling type II: attack rate, handling time (1/150 = at most 150 kills per predator per year)
+pred.attack.rate = 0.02
+pred.handling.time = 0.00667
+# New predators per prey killed, share dying per year, arrivals per year
+pred.conversion = 0.004
+pred.mortality = 0.3
 pred.immigration = 1
+# Predator preference for each prey type
+pred.pref.jackrabbit = 1.0
+pred.pref.cottontail = 1.0
+pred.pref.deer = 0.3
 
-# Hunting: kg of maize-equivalent per animal, crop loss per prey animal
+# Hunting: range from home (cells of 100 m), share of prey in range taken per year
+hunt.radius = 5
+hunt.rate = 0.1
+# kg of maize-equivalent per animal
 hunt.meat.deer = 10
 hunt.meat.jackrabbit = 0.5
 hunt.meat.cottontail = 0.3
+# Share of a field's yield lost per rabbit on that field (max 50%)
 hunt.crop.damage = 0.01
