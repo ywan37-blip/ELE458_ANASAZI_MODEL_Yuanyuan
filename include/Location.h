@@ -5,6 +5,18 @@
 #include <repast_hpc/SharedDiscreteSpace.h>
 #include "Location.h"
 #include <vector>
+#include <algorithm>
+
+
+//reactive Environment settings 
+struct ReactiveParams
+{
+	int    spinupYears = 200;
+	double drought[5]  = {0.75, 0.88, 1.00, 1.20, 1.40};  //PDSI
+	double vegStart    = 1.0;   // veg start (1 = full)
+	double vegGrowth   = 0.5; 
+	double vegGrazing  = 0.3; 
+};
 
 class Location{
 private:
