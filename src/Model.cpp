@@ -19,6 +19,10 @@
 #include <stdlib.h>
 #include "repast_hpc/Moore2DGridQuery.h"
 
+#include <sys/stat.h>
+#include <algorithm>
+#include <iostream>
+
 #include "Model.h"
 
 // substracts b<T> to a<T>
@@ -224,6 +228,7 @@ void AnasaziModel::initAgents()
 			}
 		}
 		cellsOut.close();
+		setupEnvironment();
 	}
 
 
@@ -348,6 +353,7 @@ void AnasaziModel::doPerTick()
 	year++;
 	if (useTrustNetwork)        updateTrustNetwork();
 	updateHouseholdProperties(); 
+	updateEnvironment();
 }
 
 void AnasaziModel::initSchedule(repast::ScheduleRunner& runner)
@@ -1079,3 +1085,30 @@ Location* AnasaziModel::searchNeibourhoodforResidence(
 void AnasaziModel::updateTrustNetwork() {}        // Tocomplete
 void AnasaziModel::updateReactiveEnvironment() {} // Tocomplete
 void AnasaziModel::updateSoilFertility() {}       // TOcomplete
+
+
+
+
+
+
+
+void AnasaziModel::setupEnvironment()
+{
+	// 0. the on/off switch
+	std::string on = props->contains("feature.reactive.environment")
+	                 ? props->getProperty("feature.reactive.environment") : "false";
+	reactiveOn = (on == "true" || on == "1");
+	if (!reactiveOn)
+		return;
+
+
+	std::cout << "Reactive environment ON (stage 1: vegetation)" << std::endl;
+}
+
+void AnasaziModel::updateEnvironment()
+{
+	if (!reactiveOn)
+		return;
+	ecologyYear(false);
+	writeEnvironmentRow();
+}
