@@ -76,6 +76,15 @@ public:
 	int getExpectedYield();
 	double getSoilQuality();
 
+	//reactive environment variables
+
+		//vegetation
+	double vegetation = 0;
+	bool isValley() { return zone != 0 && zone != 99; }
+	void growVegetation(double f, const ReactiveParams& p, double grazing);
+
+	
+
 	int getZone();
 	int getMaizeZone();
 	bool getWater();

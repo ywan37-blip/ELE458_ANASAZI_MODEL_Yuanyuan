@@ -109,3 +109,17 @@ void Location::addWaterSource(int waterType, int startYear, int endYear)
 {
 	waterSources.push_back({waterType, startYear, endYear});
 }
+
+
+//need to add the soil quality to the vegitation of the model
+
+//grazing numb of prey
+//f wettness factor
+//p parameters for vegetation growth
+void Location::growVegetation(double f, const ReactiveParams& p, double grazing)
+{
+	double v = vegetation
+	         + p.vegGrowth * f * vegetation * (1.0 - vegetation)// logistic regrowth
+	         - p.vegGrazing * grazing * vegetation; // eaten by prey
+	vegetation = std::min(1.0, std::max(0.01, v));    // truncate
+}
