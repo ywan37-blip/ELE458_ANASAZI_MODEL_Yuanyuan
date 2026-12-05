@@ -23,7 +23,23 @@ private:
 	int randomSeed;
 	int houseID = 0;
 
-	std::ofstream out;
+	int testMode, winX, winY, winW, winH;
+	bool enableFission = true;
+	bool inWindow(int x, int y) const;
+	double testFixedHarvest, testFixedSoil;
+
+	std::unordered_set<Location*> windowCells;
+	bool isActive(Location* loc) const;
+
+	//outputvar
+	std::ofstream houseNumout;
+	std::ofstream envOut;
+	std::ofstream cellOut;
+	std::ofstream householdOut;
+
+	std::string outputdir; //adds output of all the files
+	bool viewerOutput; //do you want the additional files
+	bool useTrustNetwork, useReactiveEnvironment, useSoilFertility; // feature switches
 	struct Parameters
 	{
 		int startYear;
@@ -99,7 +115,7 @@ private:
 	);
 
 public:
-	AnasaziModel(std::string propsFile, int argc, char** argv, boost::mpi::communicator* comm, int seed = -1, std::string customOutputDir = "");
+	AnasaziModel(std::string propsFile, int argc, char** argv, boost::mpi::communicator* comm);
 	~AnasaziModel();
 	void initAgents();
 	void initSchedule(repast::ScheduleRunner& runner);
@@ -117,6 +133,13 @@ public:
 	bool fieldSearch(Household* household);
 	void removeHousehold(Household* household);
 	bool relocateHousehold(Household* household);
+
+	void writeEnvironment();
+	void writeCellYears();
+	void writeHouseHolds();
+	void updateTrustNetwork();
+	void updateReactiveEnvironment();
+	void updateSoilFertility();
 };
 
 #endif
