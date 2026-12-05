@@ -6,4 +6,3 @@ status = system(cmd);
 if status ~= 0
     error('The model exited with status %d - check the output above.', status);
 end
-

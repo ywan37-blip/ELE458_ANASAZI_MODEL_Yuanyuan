@@ -6,7 +6,7 @@ dataDir   = fullfile(modelDir, 'data');      % map.csv
 
 runModelFirst = true;
 
-runPython = true;
+runPython = false;
 pythonExe = 'python3';
 
 %% checks

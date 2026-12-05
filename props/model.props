@@ -1,41 +1,133 @@
+# =====================================================================
+# ARTIFICIAL ANASAZI - MODEL PROPERTIES
+# Comments go on their own line (starting with #), never after a value.
+# =====================================================================
+
+# ---------------------------------------------------------------------
+# 1. RUN SETTINGS
+# ---------------------------------------------------------------------
+# Seed used for a single run
 random.seed = 1
+# Seeds for a batch of runs (first and last)
+random.seed.start = 1
+random.seed.end = 10
+
+# ---------------------------------------------------------------------
+# 2. OUTPUT
+# ---------------------------------------------------------------------
+# Folder all results are written to
+output.dir = outputs
+# Households per year
+result.file = NumberOfHousehold.csv
+# true = also write household.csv, cell and environment files (needed for graphs)
+viewer.output = true
+
+# ---------------------------------------------------------------------
+# 3. FEATURE SWITCHES (true = on, false = off; all false = original model)
+# ---------------------------------------------------------------------
+feature.reactive.environment = false
+feature.soil.fertility = false
+feature.trust.network = false
+
+# ---------------------------------------------------------------------
+# 4. TEST MODE (0 = normal run)
+# ---------------------------------------------------------------------
+test.mode = 0
+# Test window position and size (cells)
+test.window.x = 40
+test.window.y = 60
+test.window.width = 5
+test.window.height = 5
+# Fixed harvest (kg) and soil quality used in test mode
+test.fixed.harvest = 1000
+test.fixed.soil = 1.0
+
+# ---------------------------------------------------------------------
+# 5. ORIGINAL MODEL (calibrated - don't change)
+# ---------------------------------------------------------------------
+# Years simulated (AD); end.year must be 1350 for real runs
+start.year = 800
+end.year = 1350
+# Households at the start
 count.of.agents = 14
+
+# Food (kg of maize)
+household.need = 800
+max.storage = 1600
+max.store.year = 2
+initial.min.corn = 2000
+initial.max.corn = 2400
+# Share of parent's maize a new household gets
+new.household.ini.maize = 0.33000
+
+# Household life cycle
+min.fission.age = 18
+max.fission.age = 35
+fertility.prop = 0.12666
+min.death.age = 30
+max.death.age = 37
+
+# Fields and yield
+max.distance = 1000
+harvest.adj = 0.54484
+annual.variance = 0.38342
+spatial.variance = 0.10000
+
+# ---------------------------------------------------------------------
+# 6. GRID AND PARALLEL SET-UP (don't change)
+# ---------------------------------------------------------------------
 board.size.x = 80
 board.size.y = 120
 proc.per.x = 1
 proc.per.y = 1
 grid.buffer = 0
 
-start.year = 800
-end.year = 1350
-max.store.year = 2
-max.storage = 1600
-household.need = 800
-min.fission.age = 18
-max.fission.age = 35
-min.death.age = 30
-max.death.age = 37
-max.distance = 1000
-initial.min.corn = 2000
-initial.max.corn = 2400
-annual.variance = 0.38342
-spatial.variance = 0.10000
-fertility.prop = 0.12666
-harvest.adj = 0.54484
-new.household.ini.maize = 0.33000
+# ---------------------------------------------------------------------
+# 7. PREDATOR-PREY (used when feature.reactive.environment = true)
+#    Values marked "calibrate" are starting guesses, tuned in a no-people run
+# ---------------------------------------------------------------------
+# Years the ecology runs on its own before AD 800
+env.spinup.years = 200
 
-result.file = NumberOfHousehold.csv
-random.seed.start = 1
-random.seed.end = 10
-feature.reactive.environment = false
-feature.soil.fertility = false
-feature.trust.network = false
-output.dir = outputs
-test.fixed.harvest = 1000
-test.fixed.soil = 1.0
-test.mode = 2
-test.window.height = 5
-test.window.width = 5
-test.window.x = 40
-test.window.y = 60
-viewer.output = true
+# Drought factor per PDSI band (yield in band / normal yield)
+env.drought.severe = 0.75
+env.drought.moderate = 0.88
+env.drought.normal = 1.00
+env.drought.wet = 1.20
+env.drought.verywet = 1.40
+
+# Vegetation: growth rate and amount eaten per prey animal (calibrate)
+veg.growth = 0.5
+veg.grazing = 0.05
+
+# Prey per 1 ha tile: start, cap, yearly growth (growth must stay below 2)
+prey.jackrabbit.start = 4.7
+prey.jackrabbit.max = 15
+prey.jackrabbit.growth = 1.5
+# Cottontail start and cap (calibrate)
+prey.cottontail.start = 2.0
+prey.cottontail.max = 8
+prey.cottontail.growth = 1.5
+# Deer start and cap (calibrate); deer breed once a year
+prey.deer.start = 0.05
+prey.deer.max = 0.2
+prey.deer.growth = 0.3
+# How strongly prey move to better tiles (calibrate)
+prey.choosiness = 2.0
+
+# Predators: one count for the whole valley (96 km2 / home ranges)
+pred.start = 15
+# Holling type II attack rate and handling time (calibrate)
+pred.attack.rate = 0.1
+pred.handling.time = 0.05
+# New predators per prey eaten, share dying per year (calibrate)
+pred.conversion = 0.01
+pred.mortality = 0.2
+# Predators arriving from outside per year
+pred.immigration = 1
+
+# Hunting: kg of maize-equivalent per animal, crop loss per prey animal
+hunt.meat.deer = 10
+hunt.meat.jackrabbit = 0.5
+hunt.meat.cottontail = 0.3
+hunt.crop.damage = 0.01

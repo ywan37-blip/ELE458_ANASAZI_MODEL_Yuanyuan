@@ -40,3 +40,19 @@ codegen/
 *.sbproj.bak
 
 /helpers/HouseHolds/household_sensitivity_comparison.svg
+
+# build output
+bin/
+objects/
+*.o
+*.d
+
+# model results and graphs (regenerate by running the model)
+outputs/
+results/
+helpers/graph_outputs/
+
+# MATLAB project files and local helper scripts
+resources/
+*.asv
+restore_work.py
