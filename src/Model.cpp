@@ -199,6 +199,8 @@ void AnasaziModel::initAgents()
 	readCsvPdsi();
 	readCsvHydro();
 
+	setupEnvironment();
+
 	if (testMode != 0)
 	{
 	for (int i = winX; i < winX + winW; i++)
@@ -228,7 +230,7 @@ void AnasaziModel::initAgents()
 			}
 		}
 		cellsOut.close();
-		setupEnvironment();
+
 	}
 
 
@@ -347,13 +349,12 @@ void AnasaziModel::doPerTick()
 {
 	std::cout << "Year " << year << " starting, " << context.size() << " households" << std::endl;
 	if (useSoilFertility)       updateSoilFertility();
+	updateLocationProperties();
 	if (useReactiveEnvironment) updateReactiveEnvironment();
-	updateLocationProperties(); 
-	writeOutputToFile(); 
+	writeOutputToFile();
 	year++;
 	if (useTrustNetwork)        updateTrustNetwork();
-	updateHouseholdProperties(); 
-	updateEnvironment();
+	updateHouseholdProperties();
 }
 
 void AnasaziModel::initSchedule(repast::ScheduleRunner& runner)
@@ -1083,7 +1084,6 @@ Location* AnasaziModel::searchNeibourhoodforResidence(
 	return newLocation;
 }
 void AnasaziModel::updateTrustNetwork() {}        // Tocomplete
-void AnasaziModel::updateReactiveEnvironment() {} // Tocomplete
 void AnasaziModel::updateSoilFertility() {}       // TOcomplete
 
 
@@ -1105,7 +1105,7 @@ void AnasaziModel::setupEnvironment()
 	std::cout << "Reactive environment ON (stage 1: vegetation)" << std::endl;
 }
 
-void AnasaziModel::updateEnvironment()
+void AnasaziModel::updateReactiveEnvironment()
 {
 	if (!reactiveOn)
 		return;
