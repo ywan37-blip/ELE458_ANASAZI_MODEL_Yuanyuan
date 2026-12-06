@@ -19,6 +19,10 @@
 #include <stdlib.h>
 #include "repast_hpc/Moore2DGridQuery.h"
 
+#include <sys/stat.h>
+#include <algorithm>
+#include <iostream>
+
 #include "Model.h"
 
 // substracts b<T> to a<T>
@@ -155,6 +159,7 @@ AnasaziModel::~AnasaziModel()
 {
 	delete props;
 	houseNumout.close();
+	if (reactiveOut.is_open()) reactiveOut.close();
 	if (viewerOutput)
 {
 	envOut.close();
@@ -175,6 +180,8 @@ void AnasaziModel::initAgents()
 		exit(1);
 	}
 
+	double vegStart = props->contains("veg.start") ? repast::strToDouble(props->getProperty("veg.start")) : 1.0;
+
 	int LocationID = 0;
 	for(int i=0; i<boardSizeX; i++ )
 	{
@@ -183,7 +190,7 @@ void AnasaziModel::initAgents()
 			repast::AgentId id(LocationID, rank, 1);
 			double soil = soilGen->next();   // always draw, so the random stream stays aligned
 			if (testMode != 0 && testFixedSoil > 0 && inWindow(i, j)) soil = testFixedSoil;
-			Location* agent = new Location(id, soil);
+			Location* agent = new Location(id, soil, vegStart);
 			locationContext.addAgent(agent);
 			locationSpace->moveTo(id, repast::Point<int>(i, j));
 			LocationID++;
@@ -194,6 +201,8 @@ void AnasaziModel::initAgents()
 	readCsvWater();
 	readCsvPdsi();
 	readCsvHydro();
+
+	setupEnvironment();
 
 	if (testMode != 0)
 	{
@@ -224,6 +233,7 @@ void AnasaziModel::initAgents()
 			}
 		}
 		cellsOut.close();
+
 	}
 
 
@@ -342,12 +352,12 @@ void AnasaziModel::doPerTick()
 {
 	std::cout << "Year " << year << " starting, " << context.size() << " households" << std::endl;
 	if (useSoilFertility)       updateSoilFertility();
+	updateLocationProperties();
 	if (useReactiveEnvironment) updateReactiveEnvironment();
-	updateLocationProperties(); 
-	writeOutputToFile(); 
+	writeOutputToFile();
 	year++;
 	if (useTrustNetwork)        updateTrustNetwork();
-	updateHouseholdProperties(); 
+	updateHouseholdProperties();
 }
 
 void AnasaziModel::initSchedule(repast::ScheduleRunner& runner)
@@ -1077,5 +1087,86 @@ Location* AnasaziModel::searchNeibourhoodforResidence(
 	return newLocation;
 }
 void AnasaziModel::updateTrustNetwork() {}        // Tocomplete
-void AnasaziModel::updateReactiveEnvironment() {} // Tocomplete
 void AnasaziModel::updateSoilFertility() {}       // TOcomplete
+
+
+
+
+/* 
+ * REACTIVE ENVIRONMENT
+ */
+// reads a numb from model.props, or default if the line is missing
+static double propOr(repast::Properties* props, const std::string& key, double fallback)
+{
+	return props->contains(key) ? repast::strToDouble(props->getProperty(key)) : fallback;
+}
+
+// called once from initAgents, after map.csv is read
+void AnasaziModel::setupEnvironment()
+{
+	if (!useReactiveEnvironment)
+		return;
+
+	// sets from model.props
+	ReactiveParams& p = envParams;
+		p.spinupYears    = (int)propOr(props, "env.spinup.years", p.spinupYears);
+	p.vegGrowth      = propOr(props, "veg.growth",  p.vegGrowth);
+	p.vegGrazing     = propOr(props, "veg.grazing", p.vegGrazing);
+	p.soilAffectsVeg = useSoilFertility;          // follow the soil feature's switch
+
+	// 2. remember every tile once (tiles never move); vegetation was set in setZones
+	cells.assign(boardSizeX * boardSizeY, nullptr);
+	for (int x = 0; x < boardSizeX; x++)
+		for (int y = 0; y < boardSizeY; y++)
+			cells[x * boardSizeY + y] = locationSpace->getObjectAt(repast::Point<int>(x, y));
+
+	// let the environment settle before AD 800 
+	for (int i = 0; i < p.spinupYears; i++)
+		ecologyYear(true);
+
+	// output file, in the same folder as the other outputs
+	reactiveOut.open(outputdir + "/reactive_environment.csv");
+	reactiveOut << "Year,MeanVegetation,MinVegetation" << std::endl;
+
+	std::cout << "Reactive environment ON (stage 1: vegetation)" << std::endl;
+}
+
+// one year of ecology
+void AnasaziModel::ecologyYear(bool spinUp)
+{
+	// wetness once per zone this year: this zone's yield / normal yield (0.75 .. 1.40)
+	double f[9];
+	for (int z = 0; z < 9; z++)
+		f[z] = spinUp ? 1.0 : yieldFromPdsi(z, 2) / 821.0;
+
+	for (size_t i = 0; i < cells.size(); i++)
+	{
+		Location* loc = cells[i];
+		if (!loc->isValley()) continue;
+		double grazing = 0;                       // no prey yet (stage 2)
+		loc->growVegetation(f[loc->getZone()], envParams, grazing);
+	}
+}
+
+// called every year from doPerTick when the switch is on
+void AnasaziModel::updateReactiveEnvironment()
+{
+	if (cells.empty())
+		return;// not set up
+	ecologyYear(false);
+	writeEnvironmentRow();
+}
+
+void AnasaziModel::writeEnvironmentRow()
+{
+	double sum = 0, lowest = 1;
+	int n = 0;
+	for (size_t i = 0; i < cells.size(); i++)
+		if (cells[i]->isValley())
+		{
+			sum += cells[i]->vegetation;
+			lowest = std::min(lowest, cells[i]->vegetation);
+			n++;
+		}
+	reactiveOut << year << "," << (n ? sum / n : 0) << "," << lowest << std::endl;
+}

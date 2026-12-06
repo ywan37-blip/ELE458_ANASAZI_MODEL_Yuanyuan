@@ -114,6 +114,15 @@ private:
 		int fieldExpectedYield
 	);
 
+	//reactive environment
+	ReactiveParams envParams;
+	std::vector<Location*> cells;
+	std::ofstream reactiveOut;
+
+	void ecologyYear(bool spinUp);
+	void writeEnvironmentRow();
+
+
 public:
 	AnasaziModel(std::string propsFile, int argc, char** argv, boost::mpi::communicator* comm);
 	~AnasaziModel();
@@ -133,6 +142,10 @@ public:
 	bool fieldSearch(Household* household);
 	void removeHousehold(Household* household);
 	bool relocateHousehold(Household* household);
+
+	
+	void setupEnvironment();
+	void updateEnvironment();
 
 	void writeEnvironment();
 	void writeCellYears();
