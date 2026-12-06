@@ -25,7 +25,7 @@ viewer.output = true
 # ---------------------------------------------------------------------
 # 3. FEATURE SWITCHES (true = on, false = off; all false = original model)
 # ---------------------------------------------------------------------
-feature.reactive.environment = false
+feature.reactive.environment = true
 feature.soil.fertility = false
 feature.trust.network = false
 
