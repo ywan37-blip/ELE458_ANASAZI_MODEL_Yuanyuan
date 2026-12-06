@@ -115,11 +115,10 @@ private:
 	);
 
 	//reactive environment
-	bool reactiveOn = false;
 	ReactiveParams envParams;
 	std::vector<Location*> cells;
 	std::ofstream reactiveOut;
-	int pdsiBand(int zone);
+
 	void ecologyYear(bool spinUp);
 	void writeEnvironmentRow();
 

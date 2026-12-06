@@ -89,14 +89,8 @@ grid.buffer = 0
 # Years the ecology runs on its own before AD 800
 env.spinup.years = 200
 
-# Drought factor per PDSI band (yield in band / normal yield)
-env.drought.severe = 0.75
-env.drought.moderate = 0.88
-env.drought.normal = 1.00
-env.drought.wet = 1.20
-env.drought.verywet = 1.40
-
 # Vegetation: growth rate, and loss when tiles are full of prey (calibrate)
+veg.start = 1.0
 veg.growth = 0.5
 veg.grazing = 0.3
 

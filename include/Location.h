@@ -11,11 +11,10 @@
 //reactive Environment settings 
 struct ReactiveParams
 {
-	int    spinupYears = 200;
-	double drought[5]  = {0.75, 0.88, 1.00, 1.20, 1.40};  //PDSI
-	double vegStart    = 1.0;   // veg start (1 = full)
-	double vegGrowth   = 0.5; 
-	double vegGrazing  = 0.3; 
+	int    spinupYears    = 200; // years the environment runs alone before AD 800
+	double vegGrowth      = 0.5; // gV: vegetation regrowth rate
+	double vegGrazing     = 0.3; // cV: vegetation lost to grazing (used from stage 2)
+	bool   soilAffectsVeg = false;// true when feature.soil.fertility is on
 };
 
 class Location{
@@ -58,10 +57,11 @@ private:
 	//int presentHarvest;
 	int expectedHarvest;
 	double soilQuality;
+	double vegetationStart; 
 
 
 public:
-	Location(repast::AgentId FieldID, double soilQual);
+	Location(repast::AgentId FieldID, double soilQual, double vegStart = 1.0);
 	Location();
 	~Location();
 

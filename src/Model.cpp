@@ -180,6 +180,8 @@ void AnasaziModel::initAgents()
 		exit(1);
 	}
 
+	double vegStart = props->contains("veg.start") ? repast::strToDouble(props->getProperty("veg.start")) : 1.0;
+
 	int LocationID = 0;
 	for(int i=0; i<boardSizeX; i++ )
 	{
@@ -188,7 +190,7 @@ void AnasaziModel::initAgents()
 			repast::AgentId id(LocationID, rank, 1);
 			double soil = soilGen->next();   // always draw, so the random stream stays aligned
 			if (testMode != 0 && testFixedSoil > 0 && inWindow(i, j)) soil = testFixedSoil;
-			Location* agent = new Location(id, soil);
+			Location* agent = new Location(id, soil, vegStart);
 			locationContext.addAgent(agent);
 			locationSpace->moveTo(id, repast::Point<int>(i, j));
 			LocationID++;
@@ -1105,57 +1107,44 @@ void AnasaziModel::setupEnvironment()
 	if (!useReactiveEnvironment)
 		return;
 
-	// 1. settings from model.props section 7
+	// sets from model.props
 	ReactiveParams& p = envParams;
-	p.spinupYears = (int)propOr(props, "env.spinup.years", p.spinupYears);
-	const char* bands[5] = {"env.drought.severe", "env.drought.moderate", "env.drought.normal",
-	                        "env.drought.wet", "env.drought.verywet"};
-	for (int b = 0; b < 5; b++) p.drought[b] = propOr(props, bands[b], p.drought[b]);
-	p.vegStart   = propOr(props, "veg.start",   p.vegStart);
-	p.vegGrowth  = propOr(props, "veg.growth",  p.vegGrowth);
-	p.vegGrazing = propOr(props, "veg.grazing", p.vegGrazing);
+		p.spinupYears    = (int)propOr(props, "env.spinup.years", p.spinupYears);
+	p.vegGrowth      = propOr(props, "veg.growth",  p.vegGrowth);
+	p.vegGrazing     = propOr(props, "veg.grazing", p.vegGrazing);
+	p.soilAffectsVeg = useSoilFertility;          // follow the soil feature's switch
 
-	// 2. remember every tile once (tiles never move) and set starting vegetation
+	// 2. remember every tile once (tiles never move); vegetation was set in setZones
 	cells.assign(boardSizeX * boardSizeY, nullptr);
 	for (int x = 0; x < boardSizeX; x++)
 		for (int y = 0; y < boardSizeY; y++)
-		{
-			Location* loc = locationSpace->getObjectAt(repast::Point<int>(x, y));
-			cells[x * boardSizeY + y] = loc;
-			if (loc->isValley())
-				loc->vegetation = p.vegStart;
-		}
+			cells[x * boardSizeY + y] = locationSpace->getObjectAt(repast::Point<int>(x, y));
 
-	// 3. let the environment settle before AD 800 (normal rainfall)
+	// let the environment settle before AD 800 
 	for (int i = 0; i < p.spinupYears; i++)
 		ecologyYear(true);
 
-	// 4. output file, in the same folder as the other outputs
+	// output file, in the same folder as the other outputs
 	reactiveOut.open(outputdir + "/reactive_environment.csv");
 	reactiveOut << "Year,MeanVegetation,MinVegetation" << std::endl;
 
 	std::cout << "Reactive environment ON (stage 1: vegetation)" << std::endl;
 }
 
-// which PDSI band (0 severe drought .. 4 very wet) a zone is in this year
-int AnasaziModel::pdsiBand(int zone)
-{
-	int y = yieldFromPdsi(zone, 2);              // Yield_1 column of the yield table
-	for (int r = 0; r < 5; r++)
-		if (y == yieldLevels[r][0]) return r;
-	return 2;                                    // not found -> normal
-}
-
-// one year of ecology (stage 1: vegetation only)
+// one year of ecology
 void AnasaziModel::ecologyYear(bool spinUp)
 {
+	// wetness once per zone this year: this zone's yield / normal yield (0.75 .. 1.40)
+	double f[9];
+	for (int z = 0; z < 9; z++)
+		f[z] = spinUp ? 1.0 : yieldFromPdsi(z, 2) / 821.0;
+
 	for (size_t i = 0; i < cells.size(); i++)
 	{
 		Location* loc = cells[i];
 		if (!loc->isValley()) continue;
-		int band = spinUp ? 2 : pdsiBand(loc->getZone());
-		double grazing = 0;                      // no prey yet (stage 2)
-		loc->growVegetation(envParams.drought[band], envParams, grazing);
+		double grazing = 0;                       // no prey yet (stage 2)
+		loc->growVegetation(f[loc->getZone()], envParams, grazing);
 	}
 }
 
@@ -1163,7 +1152,7 @@ void AnasaziModel::ecologyYear(bool spinUp)
 void AnasaziModel::updateReactiveEnvironment()
 {
 	if (cells.empty())
-		return;                                  // not set up
+		return;// not set up
 	ecologyYear(false);
 	writeEnvironmentRow();
 }
