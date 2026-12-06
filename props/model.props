@@ -27,6 +27,13 @@ viewer.output = true
 # ---------------------------------------------------------------------
 feature.reactive.environment = true
 feature.soil.fertility = false
+
+# Dynamic soil parameters
+soil.degradation = 0.02
+soil.recovery = 0.01
+soil.min.quality = 0.50
+
+
 feature.trust.network = false
 
 # ---------------------------------------------------------------------

@@ -57,6 +57,7 @@ private:
 	//int presentHarvest;
 	int expectedHarvest;
 	double soilQuality;
+	double initialSoilQuality;
 	double vegetationStart; 
 
 
@@ -75,7 +76,9 @@ public:
 
 	int getExpectedYield();
 	double getSoilQuality();
-
+    void updateSoilQuality(double degradationRate,
+                       double recoveryRate,
+                       double minSoilQuality);
 	//reactive environment variables
 
 		//vegetation
