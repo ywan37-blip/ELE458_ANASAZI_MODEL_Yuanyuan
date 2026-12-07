@@ -7,15 +7,19 @@
 #include "repast_hpc/Random.h"
 #include <vector>
 
-Location::Location(repast::AgentId FieldID, double soilQual){
+Location::Location(repast::AgentId FieldID, double soilQual, double vegStart){
 	LocationID = FieldID;
 	soilQuality = 1 + soilQual;
+	vegetationStart = vegStart;
+	vegetation = 0;            // set once the zone is known (setZones)
 	isWater = false;
 	state = 0;
 }
 
 Location::Location(){
 	isWater = false;
+	vegetationStart = 1.0;
+	vegetation = 0;
 }
 
 Location::~Location() {}
@@ -23,6 +27,7 @@ Location::~Location() {}
 void Location::setZones(int z, int mz){
 	zone = z;
 	maizeZone = mz;
+	vegetation = isValley() ? vegetationStart : 0.0;   // valley tiles start with vegetation
 }
 
 void Location::setState(int s){
@@ -108,4 +113,20 @@ void Location::checkWater(bool existStreams, bool existAlluvium, int x, int y, i
 void Location::addWaterSource(int waterType, int startYear, int endYear)
 {
 	waterSources.push_back({waterType, startYear, endYear});
+}
+
+
+//need to add the soil quality to the vegitation of the model
+
+// reactive environment: one year of vegetation growth on this tile
+// f = wetness factor (0.75 .. 1.40), grazing = how full the tile is of prey (0 .. 1)
+// with the soil feature on, regrowth is scaled by soil quality (poorer soil regrows more slowly)
+void Location::growVegetation(double f, const ReactiveParams& p, double grazing)
+{
+	double q = p.soilAffectsVeg ? soilQuality : 1.0;   // soil feature off -> no soil effect
+
+	double v = vegetation
+	         + p.vegGrowth * f * q * vegetation * (1.0 - vegetation)   // logistic regrowth
+	         - p.vegGrazing * grazing * vegetation;                     // eaten by prey
+	vegetation = std::min(1.0, std::max(0.01, v));                      // keep 0.01 .. 1
 }
