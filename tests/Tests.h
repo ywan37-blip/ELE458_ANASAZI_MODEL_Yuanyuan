@@ -2,7 +2,11 @@
 #ifndef TESTS_H
 #define TESTS_H
 
-bool testModelRuns();
 int runTests();
+bool testModelRuns();
+bool testSoilFixedWindow();
+bool testSoilYieldScaling();
+bool testSoilDegradationAndFloor();
+bool testSoilFallowRecovery();
 
 #endif
