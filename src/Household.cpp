@@ -89,3 +89,7 @@ int Household::getAge(){
 int Household::getMaizeStorage(){
 	return maizeStorage;
 }
+
+void Household::addMaize(int amount){
+	maizeStorage += amount;
+}

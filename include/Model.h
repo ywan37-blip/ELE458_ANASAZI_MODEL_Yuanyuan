@@ -12,6 +12,7 @@
 #include <math.h>
 
 #include "Household.h"
+#include "TrustNetwork.h"
 
 #define NUMBER_OF_YEARS 551
 
@@ -27,6 +28,7 @@ private:
 	bool enableFission = true;
 	bool inWindow(int x, int y) const;
 	double testFixedHarvest, testFixedSoil;
+	bool testFixedHarvestOn = true, testFixedSoilOn = true;   // switches, default on so old props files behave as before
 
 	std::unordered_set<Location*> windowCells;
 	bool isActive(Location* loc) const;
@@ -40,6 +42,7 @@ private:
 	std::string outputdir; //adds output of all the files
 	bool viewerOutput; //do you want the additional files
 	bool useTrustNetwork, useReactiveEnvironment, useSoilFertility; // feature switches
+	TrustNetwork* trustNet = nullptr;
 	struct Parameters
 	{
 		int startYear;
