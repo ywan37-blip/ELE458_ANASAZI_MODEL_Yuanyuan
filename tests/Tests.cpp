@@ -24,7 +24,20 @@ int runTests() {
     // Add new tests here
     TestCase tests[] = {
     {"Model runs", testModelRuns},
-    {"MSE calculation", testMSE}
+    {"MSE calculation", testMSE},
+
+    {"VEG-01 Initialisation", testVegetationInitialisation},
+    {"VEG-02 Non-valley", testNonValleyVegetation},
+    {"VEG-03 Logistic growth", testVegetationGrowth},
+    {"VEG-04 Carrying capacity", testVegetationCarryingCapacity},
+    {"VEG-05 Zero growth", testVegetationZeroGrowth},
+    {"VEG-06 Wetness", testVegetationWetness},
+    {"VEG-07 Grazing", testVegetationGrazing},
+    {"VEG-08 Soil enabled", testVegetationSoilEnabled},
+    {"VEG-09 Soil disabled", testVegetationSoilDisabled},
+    {"VEG-10 Lower bound", testVegetationLowerBound},
+    {"VEG-11 Upper bound", testVegetationUpperBound}
+
     };
 
     int total = sizeof(tests) / sizeof(tests[0]);

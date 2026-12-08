@@ -161,5 +161,10 @@ $(TARGET): $(OBJS)
 test: compile bin/tests.exe
 	./bin/tests.exe
 
-bin/tests.exe: tests/TestMain.cpp tests/Tests.cpp tests/ModelTest.cpp tests/MSETest.cpp tests/Tests.h | createfolders
-	$(CXX) $(CXXFLAGS) -Wall -Wextra tests/TestMain.cpp tests/Tests.cpp tests/ModelTest.cpp tests/MSETest.cpp -o bin/tests.exe
+TEST_SOURCES := tests/TestMain.cpp tests/Tests.cpp \
+                tests/ModelTest.cpp tests/MSETest.cpp \
+                tests/VegetationTest.cpp
+
+bin/tests.exe: $(TEST_SOURCES) tests/Tests.h \
+               include/Location.h $(OBJ_DIR)/Location.o | createfolders
+	$(MPICXX) $(CXXFLAGS) -Wall -Wextra $(INCLUDE) $(TEST_SOURCES) $(OBJ_DIR)/Location.o $(BOOST_LIB_DIR) $(REPAST_HPC_LIB_DIR) $(BOOST_LIBS) $(REPAST_HPC_LIB) $(LDFLAGS) -o bin/tests.exe
