@@ -88,6 +88,8 @@ grid.buffer = 0
 # ---------------------------------------------------------------------
 # Years the ecology runs on its own before AD 800
 env.spinup.years = 200
+# 0 = vegetation only, 1 = vegetation + prey, 2 = vegetation + prey + predators
+env.level = 2
 
 # Vegetation: growth rate, and loss when tiles are full of prey (calibrate)
 veg.start = 1.0
@@ -95,41 +97,33 @@ veg.growth = 0.5
 veg.grazing = 0.3
 
 # Prey per 1 ha tile: start, cap (2 per ha = 200 per km2), yearly growth (must stay below 2)
-prey.jackrabbit.start = 1.0
-prey.jackrabbit.max = 2.0
-prey.jackrabbit.growth = 0.5
-# Cottontail (calibrate)
-prey.cottontail.start = 1.0
-prey.cottontail.max = 2.0
-prey.cottontail.growth = 0.5
-# Deer (calibrate); deer breed once a year
-prey.deer.start = 0.05
-prey.deer.max = 0.2
-prey.deer.growth = 0.3
-# Share of each tile's prey that moves each year, and how strongly it picks better tiles
-prey.migration = 0.2
-prey.choosiness = 2.0
+# 0 = vegetation only, 1 = vegetation + prey, 2 = vegetation + prey + predators
 
-# Predators: one count for the whole valley (start from home ranges)
-pred.start = 15
-# Holling type II: attack rate, handling time (1/150 = at most 150 kills per predator per year)
-pred.attack.rate = 0.02
-pred.handling.time = 0.00667
-# New predators per prey killed, share dying per year, arrivals per year
+# prey (used when env.level is 1 or 2), per hectare = per tile
+prey.start = 1.0
+prey.cap = 2.0
+prey.growth = 0.5
+prey.move = 0.1
+
+# Predators (used when env.level = 2), per hectare = per tile (calibrate)
+# start density, fraction moving each year, area searched per year (ha),
+# most prey one predator eats per year, new predators per prey eaten,
+# fraction dying each year, predators arriving per year across the whole valley
+pred.start = 0.002
+pred.move = 0.3
+pred.attack = 160
+pred.max.kill = 150
 pred.conversion = 0.004
 pred.mortality = 0.3
 pred.immigration = 1
-# Predator preference for each prey type
-pred.pref.jackrabbit = 1.0
-pred.pref.cottontail = 1.0
-pred.pref.deer = 0.3
 
-# Hunting: range from home (cells of 100 m), share of prey in range taken per year
+# Hunting (used when env.level is 1 or 2; hunt.rate = 0 switches it off)
+# range from home (cells of 100 m), share of the prey in range taken per year
 hunt.radius = 5
 hunt.rate = 0.1
-# kg of maize-equivalent per animal
+# kg of maize-equivalent food per animal (only jackrabbit is used so far)
 hunt.meat.deer = 10
 hunt.meat.jackrabbit = 0.5
 hunt.meat.cottontail = 0.3
-# Share of a field's yield lost per rabbit on that field (max 50%)
+# Share of a field's yield lost per rabbit on that field (max 50%) - not used yet
 hunt.crop.damage = 0.01

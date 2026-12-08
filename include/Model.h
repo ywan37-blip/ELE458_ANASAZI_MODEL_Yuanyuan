@@ -3,6 +3,8 @@
 
 #include <unordered_set>
 #include <boost/mpi.hpp>
+#include <map>
+#include <fstream>
 #include "repast_hpc/Schedule.h"
 #include "repast_hpc/Properties.h"
 #include "repast_hpc/SharedContext.h"
@@ -38,6 +40,18 @@ private:
 	std::ofstream envOut;
 	std::ofstream cellOut;
 	std::ofstream householdOut;
+
+	// Historical population and MSE calculation
+	std::map<int, int> historicalPopulation;
+
+	double sumSquaredError = 0.0;
+	int mseSampleCount = 0;
+
+	std::ofstream populationErrorOut;
+
+	void readHistoricalPopulation();
+	void updatePopulationError();
+	void writeMSE();
 
 	std::string outputdir; //adds output of all the files
 	bool viewerOutput; //do you want the additional files
@@ -120,6 +134,12 @@ private:
 	//reactive environment
 	ReactiveParams envParams;
 	std::vector<Location*> cells;
+	std::vector<std::vector<int>> neighbours;         // for each tile: the cells[] index of its valley neighbours
+	void movePrey();
+	void movePredators();
+	void householdsHunt();
+	double preyHunted = 0;                            // prey taken by all households this year (for output)
+	int valleyTiles = 0;                              // number of valley tiles, to share out immigrants
 	std::ofstream reactiveOut;
 
 	void ecologyYear(bool spinUp);
@@ -156,6 +176,7 @@ public:
 	void updateTrustNetwork();
 	void updateReactiveEnvironment();
 	void updateSoilFertility();
+
 };
 
 #endif

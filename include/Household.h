@@ -34,6 +34,7 @@ public:
 	void addMaize(int amount); //used by the trust network (negative = give away)
 	int getMaizeStorage();
 	int getAge();
+	void addFood(double kg); // add hunted food to the store
 };
 
 #endif
