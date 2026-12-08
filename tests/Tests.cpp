@@ -23,7 +23,14 @@ std::string getCurrentDate() {
 int runTests() {
     // Add new tests here
     TestCase tests[] = {
-        {"Model runs", testModelRuns}
+        {"Model runs", testModelRuns},
+        {"Trust: shortage and surplus rules", testTrustShortages},
+        {"Trust: maize transfers and debt", testTrustTransfers},
+        {"Trust: trust values and updates", testTrustUpdates},
+        {"Trust: switch off matches original model", testTrustOffMatchesOriginal},
+        {"Trust: theta = 0 lends nothing", testTrustThetaZero},
+        {"Trust: same seed gives same result", testTrustRepeatable},
+        {"Trust: hypothesis (fewer households lost)", testTrustHypothesis}
     };
 
     int total = sizeof(tests) / sizeof(tests[0]);
