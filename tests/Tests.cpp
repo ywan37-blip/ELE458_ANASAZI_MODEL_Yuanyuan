@@ -23,7 +23,8 @@ std::string getCurrentDate() {
 int runTests() {
     // Add new tests here
     TestCase tests[] = {
-        {"Model runs", testModelRuns}
+    {"Model runs", testModelRuns},
+    {"MSE calculation", testMSE}
     };
 
     int total = sizeof(tests) / sizeof(tests[0]);
