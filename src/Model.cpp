@@ -19,6 +19,10 @@
 #include <stdlib.h>
 #include "repast_hpc/Moore2DGridQuery.h"
 
+#include <sstream>
+#include <stdexcept>
+#include <iomanip>
+
 #include <sys/stat.h>
 #include <algorithm>
 #include <iostream>
@@ -137,6 +141,21 @@ AnasaziModel::AnasaziModel(std::string propsFile, int argc, char** argv, boost::
 	houseNumout.open(outputdir+"/"+resultFile);
 	houseNumout << "Year,Number-of-Households" << endl;
 
+	// Load historical population data
+	readHistoricalPopulation();
+	populationErrorOut.open(outputdir + "/PopulationError.csv");
+
+if (!populationErrorOut.is_open())
+{
+    throw std::runtime_error(
+        "Unable to open PopulationError.csv"
+    );
+}
+
+populationErrorOut
+    << "Year,Historical,Simulated,SquaredError\n";
+
+
 	if (viewerOutput)
 {
 
@@ -159,6 +178,7 @@ AnasaziModel::~AnasaziModel()
 {
 	delete props;
 	houseNumout.close();
+	populationErrorOut.close();
 	if (reactiveOut.is_open()) reactiveOut.close();
 	if (viewerOutput)
 {
@@ -365,6 +385,55 @@ void AnasaziModel::initSchedule(repast::ScheduleRunner& runner)
 	runner.scheduleEvent(1, 1, repast::Schedule::FunctorPtr(new repast::MethodFunctor<AnasaziModel> (this, &AnasaziModel::doPerTick)));
 	runner.scheduleStop(stopAt);
 }
+
+
+void AnasaziModel::readHistoricalPopulation()
+{
+    std::ifstream file("data/target_data.csv");
+
+    if (!file.is_open())
+    {
+        throw std::runtime_error(
+            "Unable to open historical population data"
+        );
+    }
+
+    std::string line;
+
+    while (std::getline(file, line))
+    {
+        std::istringstream row(line);
+
+        int historicalYear;
+        int population;
+        char comma;
+
+        if (!(row >> historicalYear >> comma >> population)
+            || comma != ',' || population < 0)
+        {
+            throw std::runtime_error(
+                "Invalid historical population data"
+            );
+        }
+
+        if (!historicalPopulation.emplace(
+                historicalYear, population).second)
+        {
+            throw std::runtime_error(
+                "Duplicate historical year"
+            );
+        }
+    }
+
+    if (file.bad() || historicalPopulation.empty())
+    {
+        throw std::runtime_error(
+            "Historical population data is empty or unreadable"
+        );
+    }
+}
+
+
 
 void AnasaziModel::readCsvMap()
 {
@@ -689,10 +758,88 @@ void AnasaziModel::checkWaterConditions()
 	}
 }
 
+
+void AnasaziModel::updatePopulationError()
+{
+    auto it = historicalPopulation.find(year);
+
+    if (it == historicalPopulation.end())
+    {
+        throw std::runtime_error(
+            "Missing historical population for year "
+            + std::to_string(year)
+        );
+    }
+
+    int historical = it->second;
+    int simulated = context.size();
+
+    double error =
+        static_cast<double>(simulated) - historical;
+
+    double squaredError = error * error;
+
+    sumSquaredError += squaredError;
+    mseSampleCount++;
+
+    populationErrorOut << year << ","
+                       << historical << ","
+                       << simulated << ","
+                       << squaredError << "\n";
+}
+
+
+void AnasaziModel::writeMSE()
+{
+    if (mseSampleCount == 0)
+    {
+        throw std::runtime_error(
+            "Cannot calculate MSE without observations"
+        );
+    }
+
+    double mse = sumSquaredError / mseSampleCount;
+
+    std::ofstream mseOut(outputdir + "/MSE.csv");
+
+    if (!mseOut.is_open())
+    {
+        throw std::runtime_error(
+            "Unable to open MSE.csv"
+        );
+    }
+
+    mseOut << "Seed,StartYear,EndYear,Samples,MSE\n";
+
+    mseOut << props->getProperty("random.seed") << ","
+           << param.startYear << ","
+           << param.endYear << ","
+           << mseSampleCount << ","
+           << std::setprecision(15) << mse << "\n";
+
+    std::cout << "Population MSE: " << mse << std::endl;
+}
+
+
+
 void AnasaziModel::writeOutputToFile()
 {
 	//orginal data
 	houseNumout << year << "," <<  context.size() << std::endl;
+
+
+
+    // Calculate annual population error
+    updatePopulationError();
+
+    // Export final MSE at the end of the simulation
+    if (year == param.endYear)
+    {
+        writeMSE();
+    }
+
+
+
 	if (viewerOutput) //if value is true
 {
 	//new stuff added by jack

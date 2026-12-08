@@ -3,6 +3,8 @@
 
 #include <unordered_set>
 #include <boost/mpi.hpp>
+#include <map>
+#include <fstream>
 #include "repast_hpc/Schedule.h"
 #include "repast_hpc/Properties.h"
 #include "repast_hpc/SharedContext.h"
@@ -36,6 +38,18 @@ private:
 	std::ofstream envOut;
 	std::ofstream cellOut;
 	std::ofstream householdOut;
+
+	// Historical population and MSE calculation
+	std::map<int, int> historicalPopulation;
+
+	double sumSquaredError = 0.0;
+	int mseSampleCount = 0;
+
+	std::ofstream populationErrorOut;
+
+	void readHistoricalPopulation();
+	void updatePopulationError();
+	void writeMSE();
 
 	std::string outputdir; //adds output of all the files
 	bool viewerOutput; //do you want the additional files
