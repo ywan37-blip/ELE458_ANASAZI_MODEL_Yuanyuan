@@ -117,12 +117,13 @@ pred.conversion = 0.004
 pred.mortality = 0.3
 pred.immigration = 1
 
-# Hunting: range from home (cells of 100 m), share of prey in range taken per year
+# Hunting (used when env.level is 1 or 2; hunt.rate = 0 switches it off)
+# range from home (cells of 100 m), share of the prey in range taken per year
 hunt.radius = 5
 hunt.rate = 0.1
-# kg of maize-equivalent per animal
+# kg of maize-equivalent food per animal (only jackrabbit is used so far)
 hunt.meat.deer = 10
 hunt.meat.jackrabbit = 0.5
 hunt.meat.cottontail = 0.3
-# Share of a field's yield lost per rabbit on that field (max 50%)
+# Share of a field's yield lost per rabbit on that field (max 50%) - not used yet
 hunt.crop.damage = 0.01

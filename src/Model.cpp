@@ -1124,6 +1124,9 @@ void AnasaziModel::setupEnvironment()
 	p.predConversion  = propOr(props, "pred.conversion",  p.predConversion);
 	p.predMortality   = propOr(props, "pred.mortality",   p.predMortality);
 	p.predImmigration = propOr(props, "pred.immigration", p.predImmigration);
+	p.huntRadius     = (int)propOr(props, "hunt.radius", p.huntRadius);
+	p.huntRate       = propOr(props, "hunt.rate",   p.huntRate);
+	p.huntMeat       = propOr(props, "hunt.meat.jackrabbit", p.huntMeat);
 
 	// 2. remember every tile once (tiles never move); vegetation was set in setZones
 	cells.assign(boardSizeX * boardSizeY, nullptr);
@@ -1160,7 +1163,7 @@ void AnasaziModel::setupEnvironment()
 
 	// 4. output file, in the same folder as the other outputs
 	reactiveOut.open(outputdir + "/reactive_environment.csv");
-		reactiveOut << "Year,MeanVegetation,MinVegetation,MeanPrey,TotalPrey,TotalPredators" << std::endl;
+	reactiveOut << "Year,MeanVegetation,MinVegetation,MeanPrey,TotalPrey,TotalPredators,PreyHunted" << std::endl;
 
 	std::cout << "Reactive environment ON, level " << p.level
 	          << (p.level == 0 ? " (vegetation)" : p.level == 1 ? " (vegetation + prey)" : " (vegetation + prey + predators)")
@@ -1228,7 +1231,9 @@ void AnasaziModel::updateReactiveEnvironment()
 	if (cells.empty())
 		return;                                   // not set up
 	ecologyYear(false);
+	householdsHunt();
 	writeEnvironmentRow();
+
 }
 
 void AnasaziModel::writeEnvironmentRow()
@@ -1244,8 +1249,9 @@ void AnasaziModel::writeEnvironmentRow()
 			predSum += cells[i]->predators;
 			n++;
 		}
-	reactiveOut << year << "," << (n ? sum / n : 0) << "," << lowest << ","
-	            << (n ? preySum / n : 0) << "," << preySum << "," << predSum << std::endl;
+		reactiveOut << year << "," << (n ? sum / n : 0) << "," << lowest << ","
+	            << (n ? preySum / n : 0) << "," << preySum << "," << predSum << ","
+	            << preyHunted << std::endl;
 }
 
 // a fraction of every tile's predators spreads evenly to its valley neighbours
@@ -1263,4 +1269,39 @@ void AnasaziModel::movePredators()
 	}
 	for (size_t i = 0; i < cells.size(); i++)
 		cells[i]->predators += arriving[i];
+}
+
+// every household takes a share of the prey within hunt.radius of its home; the meat goes into its food store
+void AnasaziModel::householdsHunt()
+{
+	preyHunted = 0;
+	if (envParams.level < 1 || envParams.huntRate <= 0)
+		return;                                       // no prey, or hunting switched off
+
+	int r = envParams.huntRadius;
+	repast::SharedContext<Household>::const_iterator it  = context.begin();
+	repast::SharedContext<Household>::const_iterator end = context.end();
+	for (; it != end; ++it)
+	{
+		Household* household = (&**it);
+		std::vector<int> home;
+		householdSpace->getLocation(household->getId(), home);
+		if (home.size() < 2) continue;                // not placed on the grid
+
+		double caught = 0;
+		for (int x = std::max(0, home[0] - r); x <= std::min(boardSizeX - 1, home[0] + r); x++)
+			for (int y = std::max(0, home[1] - r); y <= std::min(boardSizeY - 1, home[1] + r); y++)
+			{
+				int dx = x - home[0], dy = y - home[1];
+				if (dx * dx + dy * dy > r * r) continue;   // outside the circle
+				Location* loc = cells[x * boardSizeY + y];
+				if (!loc->isValley()) continue;            // no prey off the valley
+				double taken = envParams.huntRate * loc->prey;
+				loc->prey -= taken;
+				caught += taken;
+			}
+
+		household->addFood(caught * envParams.huntMeat);
+		preyHunted += caught;
+	}
 }

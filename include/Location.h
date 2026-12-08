@@ -26,6 +26,9 @@ struct ReactiveParams {
 	double predConversion = 0.004; // new predators per prey eaten
 	double predMortality = 0.3;    // fraction of predators that die each year
 	double predImmigration = 1.0;  // predators arriving per year across the whole valley
+	int    huntRadius = 5;         // cells (100 m each) from home that a household hunts over
+	double huntRate = 0.1;         // share of the prey in range taken per year (0 = no hunting)
+	double huntMeat = 0.5;         // kg of maize-equivalent food per prey animal
 };
 
 class Location{
