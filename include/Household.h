@@ -33,6 +33,7 @@ public:
 	void chooseField(Location* Field);
 	int getMaizeStorage();
 	int getAge();
+	void addFood(double kg); // add hunted food to the store
 };
 
 #endif

@@ -131,6 +131,12 @@ private:
 	//reactive environment
 	ReactiveParams envParams;
 	std::vector<Location*> cells;
+	std::vector<std::vector<int>> neighbours;         // for each tile: the cells[] index of its valley neighbours
+	void movePrey();
+	void movePredators();
+	void householdsHunt();
+	double preyHunted = 0;                            // prey taken by all households this year (for output)
+	int valleyTiles = 0;                              // number of valley tiles, to share out immigrants
 	std::ofstream reactiveOut;
 
 	void ecologyYear(bool spinUp);
@@ -167,6 +173,7 @@ public:
 	void updateTrustNetwork();
 	void updateReactiveEnvironment();
 	void updateSoilFertility();
+
 };
 
 #endif

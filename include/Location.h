@@ -9,12 +9,26 @@
 
 
 //reactive Environment settings 
-struct ReactiveParams
-{
-	int    spinupYears    = 200; // years the environment runs alone before AD 800
-	double vegGrowth      = 0.5; // gV: vegetation regrowth rate
-	double vegGrazing     = 0.3; // cV: vegetation lost to grazing (used from stage 2)
-	bool   soilAffectsVeg = false;// true when feature.soil.fertility is on
+struct ReactiveParams {
+	int    level = 1;          // 0 = vegetation, 1 = + prey, 2 = + predators
+	int    spinupYears = 200;
+	double vegGrowth = 0.5;
+	double vegGrazing = 0.3;
+	bool   soilAffectsVeg = false;
+	double preyStart = 1.0;    // prey per hectare at the start
+	double preyCap = 2.0;      // prey per hectare a fully vegetated tile can hold
+	double preyGrowth = 0.5;   // breeding rate per year
+	double preyMove = 0.1;     // fraction of a tile's prey that moves to neighbours each year
+	double predStart = 0.002;      // predators per hectare at the start
+	double predMove = 0.3;         // fraction of a tile's predators that moves to neighbours each year
+	double predAttack = 160;       // hectares a predator effectively searches per year
+	double predMaxKill = 150;      // most prey one predator can eat per year
+	double predConversion = 0.004; // new predators per prey eaten
+	double predMortality = 0.3;    // fraction of predators that die each year
+	double predImmigration = 1.0;  // predators arriving per year across the whole valley
+	int    huntRadius = 5;         // cells (100 m each) from home that a household hunts over
+	double huntRate = 0.1;         // share of the prey in range taken per year (0 = no hunting)
+	double huntMeat = 0.5;         // kg of maize-equivalent food per prey animal
 };
 
 class Location{
@@ -82,8 +96,13 @@ public:
 	double vegetation = 0;
 	bool isValley() { return zone != 0 && zone != 99; }
 	void growVegetation(double f, const ReactiveParams& p, double grazing);
-
-	
+	//prey
+	double prey = 0;                                  // prey per hectare on this tile
+	void growPrey(const ReactiveParams& p);
+	//predators
+	double predators = 0;                             // predators per hectare on this tile
+	void huntPrey(const ReactiveParams& p, double immigrants);              
+	void growPredators(const ReactiveParams& p);
 
 	int getZone();
 	int getMaizeZone();
