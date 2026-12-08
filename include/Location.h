@@ -19,6 +19,13 @@ struct ReactiveParams {
 	double preyCap = 2.0;      // prey per hectare a fully vegetated tile can hold
 	double preyGrowth = 0.5;   // breeding rate per year
 	double preyMove = 0.1;     // fraction of a tile's prey that moves to neighbours each year
+	double predStart = 0.002;      // predators per hectare at the start
+	double predMove = 0.3;         // fraction of a tile's predators that moves to neighbours each year
+	double predAttack = 160;       // hectares a predator effectively searches per year
+	double predMaxKill = 150;      // most prey one predator can eat per year
+	double predConversion = 0.004; // new predators per prey eaten
+	double predMortality = 0.3;    // fraction of predators that die each year
+	double predImmigration = 1.0;  // predators arriving per year across the whole valley
 };
 
 class Location{
@@ -86,9 +93,13 @@ public:
 	double vegetation = 0;
 	bool isValley() { return zone != 0 && zone != 99; }
 	void growVegetation(double f, const ReactiveParams& p, double grazing);
+	//prey
 	double prey = 0;                                  // prey per hectare on this tile
 	void growPrey(const ReactiveParams& p);
-	
+	//predators
+	double predators = 0;                             // predators per hectare on this tile
+	void huntPrey(const ReactiveParams& p, double immigrants);              
+	void growPredators(const ReactiveParams& p);
 
 	int getZone();
 	int getMaizeZone();

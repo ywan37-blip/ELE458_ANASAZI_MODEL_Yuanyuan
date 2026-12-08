@@ -1117,6 +1117,13 @@ void AnasaziModel::setupEnvironment()
 	p.preyCap        = propOr(props, "prey.cap",    p.preyCap);
 	p.preyGrowth     = propOr(props, "prey.growth", p.preyGrowth);
 	p.preyMove       = propOr(props, "prey.move",   p.preyMove);       // follow the soil feature's switch
+	p.predStart       = propOr(props, "pred.start",       p.predStart);
+	p.predMove        = propOr(props, "pred.move",        p.predMove);
+	p.predAttack      = propOr(props, "pred.attack",      p.predAttack);
+	p.predMaxKill     = propOr(props, "pred.max.kill",    p.predMaxKill);
+	p.predConversion  = propOr(props, "pred.conversion",  p.predConversion);
+	p.predMortality   = propOr(props, "pred.mortality",   p.predMortality);
+	p.predImmigration = propOr(props, "pred.immigration", p.predImmigration);
 
 	// 2. remember every tile once (tiles never move); vegetation was set in setZones
 	cells.assign(boardSizeX * boardSizeY, nullptr);
@@ -1141,6 +1148,8 @@ void AnasaziModel::setupEnvironment()
 				if (cells[j]->isValley()) neighbours[i].push_back(j);
 			}
 			if (p.level >= 1) cells[i]->prey = p.preyStart;
+			if (p.level >= 2) cells[i]->predators = p.predStart;
+			valleyTiles++;
 		}
 
 
@@ -1151,7 +1160,7 @@ void AnasaziModel::setupEnvironment()
 
 	// 4. output file, in the same folder as the other outputs
 	reactiveOut.open(outputdir + "/reactive_environment.csv");
-		reactiveOut << "Year,MeanVegetation,MinVegetation,MeanPrey,TotalPrey" << std::endl;
+		reactiveOut << "Year,MeanVegetation,MinVegetation,MeanPrey,TotalPrey,TotalPredators" << std::endl;
 
 	std::cout << "Reactive environment ON, level " << p.level
 	          << (p.level == 0 ? " (vegetation)" : p.level == 1 ? " (vegetation + prey)" : " (vegetation + prey + predators)")
@@ -1175,10 +1184,13 @@ void AnasaziModel::ecologyYear(bool spinUp)
 				cells[i]->growPrey(envParams);        // then breed, limited by vegetation
 	}
 
-	// level 2 only: predators (stage 3)
 	if (envParams.level >= 2)
 	{
-		// predator growth and hunting go here
+		movePredators();                              // some predators spread to neighbouring tiles
+		double immigrants = valleyTiles > 0 ? envParams.predImmigration / valleyTiles : 0;   // per tile
+		for (size_t i = 0; i < cells.size(); i++)
+			if (cells[i]->isValley())
+				cells[i]->huntPrey(envParams, immigrants);   // eat prey, breed, die
 	}
 
 	// vegetation (all levels)
@@ -1186,7 +1198,7 @@ void AnasaziModel::ecologyYear(bool spinUp)
 	{
 		Location* loc = cells[i];
 		if (!loc->isValley()) continue;
-		double grazing = (envParams.level >= 1) ? loc->prey / envParams.preyCap : 0;   // prey eat vegetation                     // no prey yet (stage 2)
+		double grazing = (envParams.level >= 1) ? loc->prey / envParams.preyCap : 0;   // prey eat vegetation
 		loc->growVegetation(f[loc->getZone()], envParams, grazing);
 	}
 }
@@ -1221,7 +1233,7 @@ void AnasaziModel::updateReactiveEnvironment()
 
 void AnasaziModel::writeEnvironmentRow()
 {
-	double sum = 0, lowest = 1, preySum = 0;
+	double sum = 0, lowest = 1, preySum = 0, predSum = 0;
 	int n = 0;
 	for (size_t i = 0; i < cells.size(); i++)
 		if (cells[i]->isValley())
@@ -1229,8 +1241,26 @@ void AnasaziModel::writeEnvironmentRow()
 			sum += cells[i]->vegetation;
 			lowest = std::min(lowest, cells[i]->vegetation);
 			preySum += cells[i]->prey;
+			predSum += cells[i]->predators;
 			n++;
 		}
 	reactiveOut << year << "," << (n ? sum / n : 0) << "," << lowest << ","
-	            << (n ? preySum / n : 0) << "," << preySum << std::endl;
+	            << (n ? preySum / n : 0) << "," << preySum << "," << predSum << std::endl;
+}
+
+// a fraction of every tile's predators spreads evenly to its valley neighbours
+void AnasaziModel::movePredators()
+{
+	std::vector<double> arriving(cells.size(), 0.0);
+	for (size_t i = 0; i < cells.size(); i++)
+	{
+		if (neighbours[i].empty()) continue;          // not valley, or no valley neighbours
+		double leaving = envParams.predMove * cells[i]->predators;
+		cells[i]->predators -= leaving;
+		double each = leaving / neighbours[i].size();
+		for (size_t k = 0; k < neighbours[i].size(); k++)
+			arriving[neighbours[i][k]] += each;
+	}
+	for (size_t i = 0; i < cells.size(); i++)
+		cells[i]->predators += arriving[i];
 }

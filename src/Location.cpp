@@ -138,3 +138,13 @@ void Location::growPrey(const ReactiveParams& p)
 	if (K <= 0) { prey = 0; return; }
 	prey = (1.0 + p.preyGrowth) * prey / (1.0 + p.preyGrowth * prey / K);
 }
+
+// one year of predators on this tile: they eat prey, breed from what they eat, some die, a few arrive
+void Location::huntPrey(const ReactiveParams& p, double immigrants)
+{
+	double perPredator = p.predAttack * prey / (1.0 + p.predAttack * prey / p.predMaxKill);   // prey each predator eats
+	double eaten = std::min(prey, perPredator * predators);                                    // can't eat more than there are
+	prey -= eaten;
+	predators += p.predConversion * eaten - p.predMortality * predators + immigrants;
+	predators = std::max(0.0, predators);
+}
