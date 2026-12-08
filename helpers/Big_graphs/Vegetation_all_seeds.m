@@ -15,9 +15,8 @@ end
 addpath(fullfile(modelDir, 'helpers'));                 % so loadRun can be found
 
 %% load
-if ~exist('R', 'var') || ~isstruct(R) || ~isfield(R, 'seed')
-    R = loadRun(runToLoad);
-end
+
+R = loadRun(runToLoad);
 if ~isfield(R.seed, 'reactive_environment')
     error('Run %s has no reactive_environment.csv - run it with feature.reactive.environment = true.', R.name);
 end

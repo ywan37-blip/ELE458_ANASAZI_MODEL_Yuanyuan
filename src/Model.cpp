@@ -1151,7 +1151,7 @@ void AnasaziModel::setupEnvironment()
 
 	// 4. output file, in the same folder as the other outputs
 	reactiveOut.open(outputdir + "/reactive_environment.csv");
-	reactiveOut << "Year,MeanVegetation,MinVegetation" << std::endl;
+		reactiveOut << "Year,MeanVegetation,MinVegetation,MeanPrey,TotalPrey" << std::endl;
 
 	std::cout << "Reactive environment ON, level " << p.level
 	          << (p.level == 0 ? " (vegetation)" : p.level == 1 ? " (vegetation + prey)" : " (vegetation + prey + predators)")
@@ -1186,7 +1186,7 @@ void AnasaziModel::ecologyYear(bool spinUp)
 	{
 		Location* loc = cells[i];
 		if (!loc->isValley()) continue;
-		double grazing = 0;                       // no prey yet (stage 2)
+		double grazing = (envParams.level >= 1) ? loc->prey / envParams.preyCap : 0;   // prey eat vegetation                     // no prey yet (stage 2)
 		loc->growVegetation(f[loc->getZone()], envParams, grazing);
 	}
 }
