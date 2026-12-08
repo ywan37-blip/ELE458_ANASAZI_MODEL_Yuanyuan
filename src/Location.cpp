@@ -130,3 +130,11 @@ void Location::growVegetation(double f, const ReactiveParams& p, double grazing)
 	         - p.vegGrazing * grazing * vegetation;                     // eaten by prey
 	vegetation = std::min(1.0, std::max(0.01, v));                      // keep 0.01 .. 1
 }
+
+// one year of prey breeding on this tile; how many it can hold depends on its vegetation
+void Location::growPrey(const ReactiveParams& p)
+{
+	double K = p.preyCap * vegetation;               // room for prey on this tile
+	if (K <= 0) { prey = 0; return; }
+	prey = (1.0 + p.preyGrowth) * prey / (1.0 + p.preyGrowth * prey / K);
+}

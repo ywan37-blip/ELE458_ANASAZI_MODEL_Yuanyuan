@@ -88,6 +88,8 @@ grid.buffer = 0
 # ---------------------------------------------------------------------
 # Years the ecology runs on its own before AD 800
 env.spinup.years = 200
+# 0 = vegetation only, 1 = vegetation + prey, 2 = vegetation + prey + predators
+env.level = 0
 
 # Vegetation: growth rate, and loss when tiles are full of prey (calibrate)
 veg.start = 1.0
@@ -95,20 +97,14 @@ veg.growth = 0.5
 veg.grazing = 0.3
 
 # Prey per 1 ha tile: start, cap (2 per ha = 200 per km2), yearly growth (must stay below 2)
-prey.jackrabbit.start = 1.0
-prey.jackrabbit.max = 2.0
-prey.jackrabbit.growth = 0.5
-# Cottontail (calibrate)
-prey.cottontail.start = 1.0
-prey.cottontail.max = 2.0
-prey.cottontail.growth = 0.5
-# Deer (calibrate); deer breed once a year
-prey.deer.start = 0.05
-prey.deer.max = 0.2
-prey.deer.growth = 0.3
-# Share of each tile's prey that moves each year, and how strongly it picks better tiles
-prey.migration = 0.2
-prey.choosiness = 2.0
+# 0 = vegetation only, 1 = vegetation + prey, 2 = vegetation + prey + predators
+env.level = 1
+
+# prey (used when env.level is 1 or 2), per hectare = per tile
+prey.start = 1.0
+prey.cap = 2.0
+prey.growth = 0.5
+prey.move = 0.1
 
 # Predators: one count for the whole valley (start from home ranges)
 pred.start = 15

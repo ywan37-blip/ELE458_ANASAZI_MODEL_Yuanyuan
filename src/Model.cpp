@@ -1090,12 +1090,10 @@ void AnasaziModel::updateTrustNetwork() {}        // Tocomplete
 void AnasaziModel::updateSoilFertility() {}       // TOcomplete
 
 
-
-
 /* 
  * REACTIVE ENVIRONMENT
  */
-// reads a numb from model.props, or default if the line is missing
+// reads a number from model.props, or the default if the line is missing
 static double propOr(repast::Properties* props, const std::string& key, double fallback)
 {
 	return props->contains(key) ? repast::strToDouble(props->getProperty(key)) : fallback;
@@ -1107,12 +1105,18 @@ void AnasaziModel::setupEnvironment()
 	if (!useReactiveEnvironment)
 		return;
 
-	// sets from model.props
+	// 1. settings from model.props
 	ReactiveParams& p = envParams;
-		p.spinupYears    = (int)propOr(props, "env.spinup.years", p.spinupYears);
+	p.level          = (int)propOr(props, "env.level", p.level);
+	p.level          = std::max(0, std::min(2, p.level));   // keep it to 0, 1 or 2
+	p.spinupYears    = (int)propOr(props, "env.spinup.years", p.spinupYears);
 	p.vegGrowth      = propOr(props, "veg.growth",  p.vegGrowth);
 	p.vegGrazing     = propOr(props, "veg.grazing", p.vegGrazing);
-	p.soilAffectsVeg = useSoilFertility;          // follow the soil feature's switch
+	p.soilAffectsVeg = useSoilFertility;
+	p.preyStart      = propOr(props, "prey.start",  p.preyStart);
+	p.preyCap        = propOr(props, "prey.cap",    p.preyCap);
+	p.preyGrowth     = propOr(props, "prey.growth", p.preyGrowth);
+	p.preyMove       = propOr(props, "prey.move",   p.preyMove);       // follow the soil feature's switch
 
 	// 2. remember every tile once (tiles never move); vegetation was set in setZones
 	cells.assign(boardSizeX * boardSizeY, nullptr);
@@ -1120,15 +1124,38 @@ void AnasaziModel::setupEnvironment()
 		for (int y = 0; y < boardSizeY; y++)
 			cells[x * boardSizeY + y] = locationSpace->getObjectAt(repast::Point<int>(x, y));
 
-	// let the environment settle before AD 800 
+	// 2b. each valley tile's valley neighbours (up, down, left, right), and the starting prey
+	const int dx[4] = {1, -1, 0, 0};
+	const int dy[4] = {0, 0, 1, -1};
+	neighbours.assign(cells.size(), std::vector<int>());
+	for (int x = 0; x < boardSizeX; x++)
+		for (int y = 0; y < boardSizeY; y++)
+		{
+			int i = x * boardSizeY + y;
+			if (!cells[i]->isValley()) continue;
+			for (int k = 0; k < 4; k++)
+			{
+				int nx = x + dx[k], ny = y + dy[k];
+				if (nx < 0 || ny < 0 || nx >= boardSizeX || ny >= boardSizeY) continue;   // off the map
+				int j = nx * boardSizeY + ny;
+				if (cells[j]->isValley()) neighbours[i].push_back(j);
+			}
+			if (p.level >= 1) cells[i]->prey = p.preyStart;
+		}
+
+
+
+	// 3. let the environment settle before AD 800
 	for (int i = 0; i < p.spinupYears; i++)
 		ecologyYear(true);
 
-	// output file, in the same folder as the other outputs
+	// 4. output file, in the same folder as the other outputs
 	reactiveOut.open(outputdir + "/reactive_environment.csv");
 	reactiveOut << "Year,MeanVegetation,MinVegetation" << std::endl;
 
-	std::cout << "Reactive environment ON (stage 1: vegetation)" << std::endl;
+	std::cout << "Reactive environment ON, level " << p.level
+	          << (p.level == 0 ? " (vegetation)" : p.level == 1 ? " (vegetation + prey)" : " (vegetation + prey + predators)")
+	          << std::endl;
 }
 
 // one year of ecology
@@ -1139,6 +1166,22 @@ void AnasaziModel::ecologyYear(bool spinUp)
 	for (int z = 0; z < 9; z++)
 		f[z] = spinUp ? 1.0 : yieldFromPdsi(z, 2) / 821.0;
 
+	// level 1 and 2: prey (stage 2)
+	if (envParams.level >= 1)
+	{
+		movePrey();                                   // some prey spread to neighbouring tiles
+		for (size_t i = 0; i < cells.size(); i++)
+			if (cells[i]->isValley())
+				cells[i]->growPrey(envParams);        // then breed, limited by vegetation
+	}
+
+	// level 2 only: predators (stage 3)
+	if (envParams.level >= 2)
+	{
+		// predator growth and hunting go here
+	}
+
+	// vegetation (all levels)
 	for (size_t i = 0; i < cells.size(); i++)
 	{
 		Location* loc = cells[i];
@@ -1148,25 +1191,46 @@ void AnasaziModel::ecologyYear(bool spinUp)
 	}
 }
 
+// a fraction of every tile's prey spreads evenly to its valley neighbours
+void AnasaziModel::movePrey()
+{
+	std::vector<double> arriving(cells.size(), 0.0);
+	for (size_t i = 0; i < cells.size(); i++)
+	{
+		if (neighbours[i].empty()) continue;          // not valley, or no valley neighbours
+		double leaving = envParams.preyMove * cells[i]->prey;
+		cells[i]->prey -= leaving;
+		double each = leaving / neighbours[i].size();
+		for (size_t k = 0; k < neighbours[i].size(); k++)
+			arriving[neighbours[i][k]] += each;
+	}
+	for (size_t i = 0; i < cells.size(); i++)
+		cells[i]->prey += arriving[i];
+}
+
+
+
 // called every year from doPerTick when the switch is on
 void AnasaziModel::updateReactiveEnvironment()
 {
 	if (cells.empty())
-		return;// not set up
+		return;                                   // not set up
 	ecologyYear(false);
 	writeEnvironmentRow();
 }
 
 void AnasaziModel::writeEnvironmentRow()
 {
-	double sum = 0, lowest = 1;
+	double sum = 0, lowest = 1, preySum = 0;
 	int n = 0;
 	for (size_t i = 0; i < cells.size(); i++)
 		if (cells[i]->isValley())
 		{
 			sum += cells[i]->vegetation;
 			lowest = std::min(lowest, cells[i]->vegetation);
+			preySum += cells[i]->prey;
 			n++;
 		}
-	reactiveOut << year << "," << (n ? sum / n : 0) << "," << lowest << std::endl;
+	reactiveOut << year << "," << (n ? sum / n : 0) << "," << lowest << ","
+	            << (n ? preySum / n : 0) << "," << preySum << std::endl;
 }

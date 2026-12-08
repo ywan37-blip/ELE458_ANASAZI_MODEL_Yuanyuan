@@ -9,12 +9,16 @@
 
 
 //reactive Environment settings 
-struct ReactiveParams
-{
-	int    spinupYears    = 200; // years the environment runs alone before AD 800
-	double vegGrowth      = 0.5; // gV: vegetation regrowth rate
-	double vegGrazing     = 0.3; // cV: vegetation lost to grazing (used from stage 2)
-	bool   soilAffectsVeg = false;// true when feature.soil.fertility is on
+struct ReactiveParams {
+	int    level = 1;          // 0 = vegetation, 1 = + prey, 2 = + predators
+	int    spinupYears = 200;
+	double vegGrowth = 0.5;
+	double vegGrazing = 0.3;
+	bool   soilAffectsVeg = false;
+	double preyStart = 1.0;    // prey per hectare at the start
+	double preyCap = 2.0;      // prey per hectare a fully vegetated tile can hold
+	double preyGrowth = 0.5;   // breeding rate per year
+	double preyMove = 0.1;     // fraction of a tile's prey that moves to neighbours each year
 };
 
 class Location{
@@ -82,7 +86,8 @@ public:
 	double vegetation = 0;
 	bool isValley() { return zone != 0 && zone != 99; }
 	void growVegetation(double f, const ReactiveParams& p, double grazing);
-
+	double prey = 0;                                  // prey per hectare on this tile
+	void growPrey(const ReactiveParams& p);
 	
 
 	int getZone();

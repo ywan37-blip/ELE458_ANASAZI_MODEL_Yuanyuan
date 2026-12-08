@@ -117,6 +117,8 @@ private:
 	//reactive environment
 	ReactiveParams envParams;
 	std::vector<Location*> cells;
+	std::vector<std::vector<int>> neighbours;         // for each tile: the cells[] index of its valley neighbours
+	void movePrey();
 	std::ofstream reactiveOut;
 
 	void ecologyYear(bool spinUp);
