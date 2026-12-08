@@ -17,6 +17,12 @@ bool testVegetationSoilEnabled();
 bool testVegetationSoilDisabled();
 bool testVegetationLowerBound();
 bool testVegetationUpperBound();
+// HLRE: Veg tests
+bool testVegetationRecovery();
+bool testVegetationGrowthSensitivity();
+bool testVegetationSpinup();
+bool testVegetationStability();
+bool testReactiveEnvironmentSwitch();
 
 int runTests();
 
