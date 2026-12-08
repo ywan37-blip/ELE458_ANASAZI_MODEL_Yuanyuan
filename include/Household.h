@@ -31,8 +31,10 @@ public:
 	bool fission(int minFissionAge, int maxFissionAge, double gen, double fProb);
 	void nextYear(int needs);
 	void chooseField(Location* Field);
+	void addMaize(int amount); //used by the trust network (negative = give away)
 	int getMaizeStorage();
 	int getAge();
+	void addFood(double kg); // add hunted food to the store
 };
 
 #endif

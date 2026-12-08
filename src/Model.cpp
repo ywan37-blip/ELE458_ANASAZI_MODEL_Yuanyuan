@@ -19,6 +19,10 @@
 #include <stdlib.h>
 #include "repast_hpc/Moore2DGridQuery.h"
 
+#include <sstream>
+#include <stdexcept>
+#include <iomanip>
+
 #include <sys/stat.h>
 #include <algorithm>
 #include <iostream>
@@ -66,6 +70,8 @@ AnasaziModel::AnasaziModel(std::string propsFile, int argc, char** argv, boost::
 
 	testFixedHarvest = props->contains("test.fixed.harvest") ? repast::strToDouble(props->getProperty("test.fixed.harvest")) : 0.0;
 	testFixedSoil    = props->contains("test.fixed.soil")    ? repast::strToDouble(props->getProperty("test.fixed.soil"))    : 0.0;
+	if (props->contains("test.fixed.harvest.on")) testFixedHarvestOn = (props->getProperty("test.fixed.harvest.on") == "true");
+	if (props->contains("test.fixed.soil.on"))    testFixedSoilOn    = (props->getProperty("test.fixed.soil.on") == "true");
 
 	initializeRandom(*props, comm);
 	repast::Point<double> origin(0,0);
@@ -162,10 +168,42 @@ AnasaziModel::AnasaziModel(std::string propsFile, int argc, char** argv, boost::
 	std::cout << "outputdir='" << outputdir << "' viewerOutput=" << viewerOutput << std::endl;
 	std::cout << "Features: trust=" << useTrustNetwork << " reactive=" << useReactiveEnvironment << " soil=" << useSoilFertility << std::endl;
 
+	if (useTrustNetwork)
+	{
+		TrustParams tp;
+		tp.tKin      = props->contains("trust.kin")       ? repast::strToDouble(props->getProperty("trust.kin"))       : 0.8;
+		tp.t0        = props->contains("trust.neighbour") ? repast::strToDouble(props->getProperty("trust.neighbour")) : 0.4;
+		tp.threshold = props->contains("trust.threshold") ? repast::strToDouble(props->getProperty("trust.threshold")) : 0.2;
+		tp.theta     = props->contains("trust.theta")     ? repast::strToDouble(props->getProperty("trust.theta"))     : 0.5;
+		tp.mu        = props->contains("trust.mu")        ? repast::strToDouble(props->getProperty("trust.mu"))        : 1.0;
+		tp.eta       = props->contains("trust.eta")       ? repast::strToDouble(props->getProperty("trust.eta"))       : 0.1;
+		tp.delta     = props->contains("trust.delta")     ? repast::strToDouble(props->getProperty("trust.delta"))     : 0.2;
+		tp.kappa     = props->contains("trust.kappa")     ? repast::strToDouble(props->getProperty("trust.kappa"))     : 0.05;
+		tp.radius    = props->contains("trust.radius")    ? repast::strToInt(props->getProperty("trust.radius"))       : 5;
+		tp.need = param.householdNeed;
+		tp.maxStorage = param.maxStorage;
+		trustNet = new TrustNetwork(tp, outputdir);
+	}
+
 	string resultFile = props->getProperty("result.file");
 
 	houseNumout.open(outputdir+"/"+resultFile);
 	houseNumout << "Year,Number-of-Households" << endl;
+
+	// Load historical population data
+	readHistoricalPopulation();
+	populationErrorOut.open(outputdir + "/PopulationError.csv");
+
+if (!populationErrorOut.is_open())
+{
+    throw std::runtime_error(
+        "Unable to open PopulationError.csv"
+    );
+}
+
+populationErrorOut
+    << "Year,Historical,Simulated,SquaredError\n";
+
 
 	if (viewerOutput)
 {
@@ -188,7 +226,9 @@ AnasaziModel::AnasaziModel(std::string propsFile, int argc, char** argv, boost::
 AnasaziModel::~AnasaziModel()
 {
 	delete props;
+	delete trustNet;
 	houseNumout.close();
+	populationErrorOut.close();
 	if (reactiveOut.is_open()) reactiveOut.close();
 	if (viewerOutput)
 {
@@ -219,7 +259,7 @@ void AnasaziModel::initAgents()
 		{
 			repast::AgentId id(LocationID, rank, 1);
 			double soil = soilGen->next();   // always draw, so the random stream stays aligned
-			if (testMode != 0 && testFixedSoil > 0 && inWindow(i, j)) soil = testFixedSoil;
+			if (testMode != 0 && testFixedSoilOn && testFixedSoil > 0 && inWindow(i, j)) soil = testFixedSoil;
 			Location* agent = new Location(id, soil, vegStart);
 			locationContext.addAgent(agent);
 			locationSpace->moveTo(id, repast::Point<int>(i, j));
@@ -272,7 +312,7 @@ void AnasaziModel::initAgents()
 	int noOfAgents  = repast::strToInt(props->getProperty("count.of.agents"));
 	if (testMode == 1) noOfAgents = 0;
 	if (testMode == 2) {
-		noOfAgents = 1;
+		noOfAgents = props->contains("test.households") ? repast::strToInt(props->getProperty("test.households")) : 1;
 		enableFission = true;  // Change to true when you want fission enabled
 	}
 	int xMin = 0, xMax = boardSizeX - 1, yMin = 0, yMax = boardSizeY - 1;
@@ -395,6 +435,55 @@ void AnasaziModel::initSchedule(repast::ScheduleRunner& runner)
 	runner.scheduleEvent(1, 1, repast::Schedule::FunctorPtr(new repast::MethodFunctor<AnasaziModel> (this, &AnasaziModel::doPerTick)));
 	runner.scheduleStop(stopAt);
 }
+
+
+void AnasaziModel::readHistoricalPopulation()
+{
+    std::ifstream file("data/target_data.csv");
+
+    if (!file.is_open())
+    {
+        throw std::runtime_error(
+            "Unable to open historical population data"
+        );
+    }
+
+    std::string line;
+
+    while (std::getline(file, line))
+    {
+        std::istringstream row(line);
+
+        int historicalYear;
+        int population;
+        char comma;
+
+        if (!(row >> historicalYear >> comma >> population)
+            || comma != ',' || population < 0)
+        {
+            throw std::runtime_error(
+                "Invalid historical population data"
+            );
+        }
+
+        if (!historicalPopulation.emplace(
+                historicalYear, population).second)
+        {
+            throw std::runtime_error(
+                "Duplicate historical year"
+            );
+        }
+    }
+
+    if (file.bad() || historicalPopulation.empty())
+    {
+        throw std::runtime_error(
+            "Historical population data is empty or unreadable"
+        );
+    }
+}
+
+
 
 void AnasaziModel::readCsvMap()
 {
@@ -719,10 +808,88 @@ void AnasaziModel::checkWaterConditions()
 	}
 }
 
+
+void AnasaziModel::updatePopulationError()
+{
+    auto it = historicalPopulation.find(year);
+
+    if (it == historicalPopulation.end())
+    {
+        throw std::runtime_error(
+            "Missing historical population for year "
+            + std::to_string(year)
+        );
+    }
+
+    int historical = it->second;
+    int simulated = context.size();
+
+    double error =
+        static_cast<double>(simulated) - historical;
+
+    double squaredError = error * error;
+
+    sumSquaredError += squaredError;
+    mseSampleCount++;
+
+    populationErrorOut << year << ","
+                       << historical << ","
+                       << simulated << ","
+                       << squaredError << "\n";
+}
+
+
+void AnasaziModel::writeMSE()
+{
+    if (mseSampleCount == 0)
+    {
+        throw std::runtime_error(
+            "Cannot calculate MSE without observations"
+        );
+    }
+
+    double mse = sumSquaredError / mseSampleCount;
+
+    std::ofstream mseOut(outputdir + "/MSE.csv");
+
+    if (!mseOut.is_open())
+    {
+        throw std::runtime_error(
+            "Unable to open MSE.csv"
+        );
+    }
+
+    mseOut << "Seed,StartYear,EndYear,Samples,MSE\n";
+
+    mseOut << props->getProperty("random.seed") << ","
+           << param.startYear << ","
+           << param.endYear << ","
+           << mseSampleCount << ","
+           << std::setprecision(15) << mse << "\n";
+
+    std::cout << "Population MSE: " << mse << std::endl;
+}
+
+
+
 void AnasaziModel::writeOutputToFile()
 {
 	//orginal data
 	houseNumout << year << "," <<  context.size() << std::endl;
+
+
+
+    // Calculate annual population error
+    updatePopulationError();
+
+    // Export final MSE at the end of the simulation
+    if (year == param.endYear)
+    {
+        writeMSE();
+    }
+
+
+
 	if (viewerOutput) //if value is true
 {
 	//new stuff added by jack
@@ -832,7 +999,7 @@ void  AnasaziModel::updateLocationProperties()
 			int y = yieldFromPdsi(z,mz);
 			double noise = yieldGen->next();   // always draw, so the random stream stays aligned
 			Location* loc = locationList[0];
-			if (testMode != 0 && testFixedHarvest > 0 && isActive(loc))
+			if (testMode != 0 && testFixedHarvestOn && testFixedHarvest > 0 && isActive(loc))
 			{
 				// fixed climate: same expected harvest every year, still scaled by soil quality
 				y = (int)(testFixedHarvest / param.harvestAdjustment + 0.5);
@@ -866,6 +1033,7 @@ void AnasaziModel::updateHouseholdProperties()
                 int mStorage = household->splitMaizeStored(param.maizeStorageRatio);
                 Household* newAgent = new Household(id, 0, deathAgeGen->next(), mStorage);
                 context.addAgent(newAgent);
+		if (trustNet) trustNet->setParent(newAgent->getId().id(), household->getId().id());
 
                 std::vector<int> loc;
                 householdSpace->getLocation(household->getId(), loc);
@@ -932,9 +1100,11 @@ bool AnasaziModel::fieldSearch(Household* household)
 void AnasaziModel::removeHousehold(Household* household)
 {
 	//std::cout << "REMOVED household, tick "
-         // << repast::RepastProcess::instance()->getScheduleRunner().currentTick()
-         // << ", old age: " << household->death()
-         // << ", had field: " << (household->getAssignedField() != NULL) << std::endl;
+        //<< repast::RepastProcess::instance()->getScheduleRunner().currentTick()
+        //<< ", old age: " << household->death()
+        //<< ", had field: " << (household->getAssignedField() != NULL) << std::endl;
+
+	if (trustNet) trustNet->forget(household->getId().id());
 
 	repast::AgentId id = household->getId();
 
@@ -1117,7 +1287,7 @@ Location* AnasaziModel::searchNeibourhoodforResidence(
 
 	return newLocation;
 }
-void AnasaziModel::updateTrustNetwork() {}        // Tocomplete
+
 void AnasaziModel::updateSoilFertility()
 {
     for (int i = 0; i < boardSizeX; i++)
@@ -1138,13 +1308,33 @@ void AnasaziModel::updateSoilFertility()
     }
 }
 
+void AnasaziModel::updateTrustNetwork()
+{
+	if (!trustNet) return;
+	std::vector<TrustNetwork::Member> members;
+	repast::SharedContext<Household>::const_iterator it = context.begin();
+	repast::SharedContext<Household>::const_iterator end = context.end();
+	while (it != end)
+	{
+		Household* hh = (&**it);
+		it++;
+		std::vector<int> loc;
+		householdSpace->getLocation(hh->getId(), loc);
+		if (loc.empty() || hh->getAssignedField() == NULL) continue;
+		TrustNetwork::Member m;
+		m.household = hh; m.x = loc[0]; m.y = loc[1];
+		members.push_back(m);
+	}
+	trustNet->step(year, members);
+}
+
 
 
 
 /* 
  * REACTIVE ENVIRONMENT
  */
-// reads a numb from model.props, or default if the line is missing
+// reads a number from model.props, or the default if the line is missing
 static double propOr(repast::Properties* props, const std::string& key, double fallback)
 {
 	return props->contains(key) ? repast::strToDouble(props->getProperty(key)) : fallback;
@@ -1156,12 +1346,28 @@ void AnasaziModel::setupEnvironment()
 	if (!useReactiveEnvironment)
 		return;
 
-	// sets from model.props
+	// 1. settings from model.props
 	ReactiveParams& p = envParams;
-		p.spinupYears    = (int)propOr(props, "env.spinup.years", p.spinupYears);
+	p.level          = (int)propOr(props, "env.level", p.level);
+	p.level          = std::max(0, std::min(2, p.level));   // keep it to 0, 1 or 2
+	p.spinupYears    = (int)propOr(props, "env.spinup.years", p.spinupYears);
 	p.vegGrowth      = propOr(props, "veg.growth",  p.vegGrowth);
 	p.vegGrazing     = propOr(props, "veg.grazing", p.vegGrazing);
-	p.soilAffectsVeg = useSoilFertility;          // follow the soil feature's switch
+	p.soilAffectsVeg = useSoilFertility;
+	p.preyStart      = propOr(props, "prey.start",  p.preyStart);
+	p.preyCap        = propOr(props, "prey.cap",    p.preyCap);
+	p.preyGrowth     = propOr(props, "prey.growth", p.preyGrowth);
+	p.preyMove       = propOr(props, "prey.move",   p.preyMove);       // follow the soil feature's switch
+	p.predStart       = propOr(props, "pred.start",       p.predStart);
+	p.predMove        = propOr(props, "pred.move",        p.predMove);
+	p.predAttack      = propOr(props, "pred.attack",      p.predAttack);
+	p.predMaxKill     = propOr(props, "pred.max.kill",    p.predMaxKill);
+	p.predConversion  = propOr(props, "pred.conversion",  p.predConversion);
+	p.predMortality   = propOr(props, "pred.mortality",   p.predMortality);
+	p.predImmigration = propOr(props, "pred.immigration", p.predImmigration);
+	p.huntRadius     = (int)propOr(props, "hunt.radius", p.huntRadius);
+	p.huntRate       = propOr(props, "hunt.rate",   p.huntRate);
+	p.huntMeat       = propOr(props, "hunt.meat.jackrabbit", p.huntMeat);
 
 	// 2. remember every tile once (tiles never move); vegetation was set in setZones
 	cells.assign(boardSizeX * boardSizeY, nullptr);
@@ -1169,15 +1375,40 @@ void AnasaziModel::setupEnvironment()
 		for (int y = 0; y < boardSizeY; y++)
 			cells[x * boardSizeY + y] = locationSpace->getObjectAt(repast::Point<int>(x, y));
 
-	// let the environment settle before AD 800 
+	// 2b. each valley tile's valley neighbours (up, down, left, right), and the starting prey
+	const int dx[4] = {1, -1, 0, 0};
+	const int dy[4] = {0, 0, 1, -1};
+	neighbours.assign(cells.size(), std::vector<int>());
+	for (int x = 0; x < boardSizeX; x++)
+		for (int y = 0; y < boardSizeY; y++)
+		{
+			int i = x * boardSizeY + y;
+			if (!cells[i]->isValley()) continue;
+			for (int k = 0; k < 4; k++)
+			{
+				int nx = x + dx[k], ny = y + dy[k];
+				if (nx < 0 || ny < 0 || nx >= boardSizeX || ny >= boardSizeY) continue;   // off the map
+				int j = nx * boardSizeY + ny;
+				if (cells[j]->isValley()) neighbours[i].push_back(j);
+			}
+			if (p.level >= 1) cells[i]->prey = p.preyStart;
+			if (p.level >= 2) cells[i]->predators = p.predStart;
+			valleyTiles++;
+		}
+
+
+
+	// 3. let the environment settle before AD 800
 	for (int i = 0; i < p.spinupYears; i++)
 		ecologyYear(true);
 
-	// output file, in the same folder as the other outputs
+	// 4. output file, in the same folder as the other outputs
 	reactiveOut.open(outputdir + "/reactive_environment.csv");
-	reactiveOut << "Year,MeanVegetation,MinVegetation" << std::endl;
+	reactiveOut << "Year,MeanVegetation,MinVegetation,MeanPrey,TotalPrey,TotalPredators,PreyHunted" << std::endl;
 
-	std::cout << "Reactive environment ON (stage 1: vegetation)" << std::endl;
+	std::cout << "Reactive environment ON, level " << p.level
+	          << (p.level == 0 ? " (vegetation)" : p.level == 1 ? " (vegetation + prey)" : " (vegetation + prey + predators)")
+	          << std::endl;
 }
 
 // one year of ecology
@@ -1188,34 +1419,132 @@ void AnasaziModel::ecologyYear(bool spinUp)
 	for (int z = 0; z < 9; z++)
 		f[z] = spinUp ? 1.0 : yieldFromPdsi(z, 2) / 821.0;
 
+	// level 1 and 2: prey (stage 2)
+	if (envParams.level >= 1)
+	{
+		movePrey();                                   // some prey spread to neighbouring tiles
+		for (size_t i = 0; i < cells.size(); i++)
+			if (cells[i]->isValley())
+				cells[i]->growPrey(envParams);        // then breed, limited by vegetation
+	}
+
+	if (envParams.level >= 2)
+	{
+		movePredators();                              // some predators spread to neighbouring tiles
+		double immigrants = valleyTiles > 0 ? envParams.predImmigration / valleyTiles : 0;   // per tile
+		for (size_t i = 0; i < cells.size(); i++)
+			if (cells[i]->isValley())
+				cells[i]->huntPrey(envParams, immigrants);   // eat prey, breed, die
+	}
+
+	// vegetation (all levels)
 	for (size_t i = 0; i < cells.size(); i++)
 	{
 		Location* loc = cells[i];
 		if (!loc->isValley()) continue;
-		double grazing = 0;                       // no prey yet (stage 2)
+		double grazing = (envParams.level >= 1) ? loc->prey / envParams.preyCap : 0;   // prey eat vegetation
 		loc->growVegetation(f[loc->getZone()], envParams, grazing);
 	}
 }
+
+// a fraction of every tile's prey spreads evenly to its valley neighbours
+void AnasaziModel::movePrey()
+{
+	std::vector<double> arriving(cells.size(), 0.0);
+	for (size_t i = 0; i < cells.size(); i++)
+	{
+		if (neighbours[i].empty()) continue;          // not valley, or no valley neighbours
+		double leaving = envParams.preyMove * cells[i]->prey;
+		cells[i]->prey -= leaving;
+		double each = leaving / neighbours[i].size();
+		for (size_t k = 0; k < neighbours[i].size(); k++)
+			arriving[neighbours[i][k]] += each;
+	}
+	for (size_t i = 0; i < cells.size(); i++)
+		cells[i]->prey += arriving[i];
+}
+
+
 
 // called every year from doPerTick when the switch is on
 void AnasaziModel::updateReactiveEnvironment()
 {
 	if (cells.empty())
-		return;// not set up
+		return;                                   // not set up
 	ecologyYear(false);
+	householdsHunt();
 	writeEnvironmentRow();
+
 }
 
 void AnasaziModel::writeEnvironmentRow()
 {
-	double sum = 0, lowest = 1;
+	double sum = 0, lowest = 1, preySum = 0, predSum = 0;
 	int n = 0;
 	for (size_t i = 0; i < cells.size(); i++)
 		if (cells[i]->isValley())
 		{
 			sum += cells[i]->vegetation;
 			lowest = std::min(lowest, cells[i]->vegetation);
+			preySum += cells[i]->prey;
+			predSum += cells[i]->predators;
 			n++;
 		}
 	reactiveOut << year << "," << (n ? sum / n : 0) << "," << lowest << std::endl;
+}
+		reactiveOut << year << "," << (n ? sum / n : 0) << "," << lowest << ","
+	            << (n ? preySum / n : 0) << "," << preySum << "," << predSum << ","
+	            << preyHunted << std::endl;
+}
+
+// a fraction of every tile's predators spreads evenly to its valley neighbours
+void AnasaziModel::movePredators()
+{
+	std::vector<double> arriving(cells.size(), 0.0);
+	for (size_t i = 0; i < cells.size(); i++)
+	{
+		if (neighbours[i].empty()) continue;          // not valley, or no valley neighbours
+		double leaving = envParams.predMove * cells[i]->predators;
+		cells[i]->predators -= leaving;
+		double each = leaving / neighbours[i].size();
+		for (size_t k = 0; k < neighbours[i].size(); k++)
+			arriving[neighbours[i][k]] += each;
+	}
+	for (size_t i = 0; i < cells.size(); i++)
+		cells[i]->predators += arriving[i];
+}
+
+// every household takes a share of the prey within hunt.radius of its home; the meat goes into its food store
+void AnasaziModel::householdsHunt()
+{
+	preyHunted = 0;
+	if (envParams.level < 1 || envParams.huntRate <= 0)
+		return;                                       // no prey, or hunting switched off
+
+	int r = envParams.huntRadius;
+	repast::SharedContext<Household>::const_iterator it  = context.begin();
+	repast::SharedContext<Household>::const_iterator end = context.end();
+	for (; it != end; ++it)
+	{
+		Household* household = (&**it);
+		std::vector<int> home;
+		householdSpace->getLocation(household->getId(), home);
+		if (home.size() < 2) continue;                // not placed on the grid
+
+		double caught = 0;
+		for (int x = std::max(0, home[0] - r); x <= std::min(boardSizeX - 1, home[0] + r); x++)
+			for (int y = std::max(0, home[1] - r); y <= std::min(boardSizeY - 1, home[1] + r); y++)
+			{
+				int dx = x - home[0], dy = y - home[1];
+				if (dx * dx + dy * dy > r * r) continue;   // outside the circle
+				Location* loc = cells[x * boardSizeY + y];
+				if (!loc->isValley()) continue;            // no prey off the valley
+				double taken = envParams.huntRate * loc->prey;
+				loc->prey -= taken;
+				caught += taken;
+			}
+
+		household->addFood(caught * envParams.huntMeat);
+		preyHunted += caught;
+	}
 }

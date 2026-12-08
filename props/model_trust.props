@@ -1,0 +1,158 @@
+# =====================================================================
+# ARTIFICIAL ANASAZI - MODEL PROPERTIES
+# Comments go on their own line (starting with #), never after a value.
+# =====================================================================
+
+# ---------------------------------------------------------------------
+# 1. RUN SETTINGS
+# ---------------------------------------------------------------------
+# Seed used for a single run
+random.seed = 1
+# Seeds for a batch of runs (first and last)
+random.seed.start = 1
+random.seed.end = 10
+
+# ---------------------------------------------------------------------
+# 2. OUTPUT
+# ---------------------------------------------------------------------
+# Folder all results are written to
+output.dir = outputs
+# Households per year
+result.file = NumberOfHousehold.csv
+# true = also write household.csv, cell and environment files (needed for graphs)
+viewer.output = true
+
+# ---------------------------------------------------------------------
+# 3. FEATURE SWITCHES (true = on, false = off; all false = original model)
+# ---------------------------------------------------------------------
+feature.reactive.environment = false
+feature.soil.fertility = false
+feature.trust.network = false
+
+# ---------------------------------------------------------------------
+# 4. TEST MODE (0 = normal run)
+# ---------------------------------------------------------------------
+test.mode = 0
+# Test window position and size (cells)
+test.window.x = 19
+test.window.y = 17
+test.window.width = 15
+test.window.height = 15
+# Fixed harvest (kg) and soil quality used in test mode, and their toggles
+test.fixed.harvest = 1000
+test.fixed.soil = 1.0
+test.fixed.harvest.on = false
+test.fixed.soil.on = false
+# How many households the test starts with
+test.households = 8
+
+# ---------------------------------------------------------------------
+# 5. ORIGINAL MODEL (calibrated - don't change)
+# ---------------------------------------------------------------------
+# Years simulated (AD); end.year must be 1350 for real runs
+start.year = 800
+end.year = 1350
+# Households at the start
+count.of.agents = 14
+
+# Food (kg of maize)
+household.need = 800
+max.storage = 1600
+max.store.year = 2
+initial.min.corn = 2000
+initial.max.corn = 2400
+# Share of parent's maize a new household gets
+new.household.ini.maize = 0.33000
+
+# Household life cycle
+min.fission.age = 18
+max.fission.age = 35
+fertility.prop = 0.12666
+min.death.age = 30
+max.death.age = 37
+
+# Fields and yield
+max.distance = 1000
+harvest.adj = 0.54484
+annual.variance = 0.38342
+spatial.variance = 0.10000
+
+# ---------------------------------------------------------------------
+# 6. GRID AND PARALLEL SET-UP (don't change)
+# ---------------------------------------------------------------------
+board.size.x = 80
+board.size.y = 120
+proc.per.x = 1
+proc.per.y = 1
+grid.buffer = 0
+
+# ---------------------------------------------------------------------
+# 7. PREDATOR-PREY (used when feature.reactive.environment = true)
+#    Values marked "calibrate" are starting guesses, tuned in a no-people run
+# ---------------------------------------------------------------------
+# Years the ecology runs on its own before AD 800
+env.spinup.years = 200
+
+# Vegetation: growth rate, and loss when tiles are full of prey (calibrate)
+veg.start = 1.0
+veg.growth = 0.5
+veg.grazing = 0.3
+
+# Prey per 1 ha tile: start, cap (2 per ha = 200 per km2), yearly growth (must stay below 2)
+prey.jackrabbit.start = 1.0
+prey.jackrabbit.max = 2.0
+prey.jackrabbit.growth = 0.5
+# Cottontail (calibrate)
+prey.cottontail.start = 1.0
+prey.cottontail.max = 2.0
+prey.cottontail.growth = 0.5
+# Deer (calibrate); deer breed once a year
+prey.deer.start = 0.05
+prey.deer.max = 0.2
+prey.deer.growth = 0.3
+# Share of each tile's prey that moves each year, and how strongly it picks better tiles
+prey.migration = 0.2
+prey.choosiness = 2.0
+
+# Predators: one count for the whole valley (start from home ranges)
+pred.start = 15
+# Holling type II: attack rate, handling time (1/150 = at most 150 kills per predator per year)
+pred.attack.rate = 0.02
+pred.handling.time = 0.00667
+# New predators per prey killed, share dying per year, arrivals per year
+pred.conversion = 0.004
+pred.mortality = 0.3
+pred.immigration = 1
+# Predator preference for each prey type
+pred.pref.jackrabbit = 1.0
+pred.pref.cottontail = 1.0
+pred.pref.deer = 0.3
+
+# Hunting: range from home (cells of 100 m), share of prey in range taken per year
+hunt.radius = 5
+hunt.rate = 0.1
+# kg of maize-equivalent per animal
+hunt.meat.deer = 10
+hunt.meat.jackrabbit = 0.5
+hunt.meat.cottontail = 0.3
+# Share of a field's yield lost per rabbit on that field (max 50%)
+hunt.crop.damage = 0.01
+
+# ---------------------------------------------------------------------
+# 8.  TRUST NETWORK (used when feature.trust.network = true)
+# ---------------------------------------------------------------------
+# default values
+trust.kin = 0.8
+trust.neighbour = 0.4
+trust.threshold = 0.2
+# lending coefficient
+trust.theta = 0.5
+# return factor
+trust.mu = 1.0
+# repayment reward
+trust.eta = 0.1
+# default penalty
+trust.delta = 0.2
+# trust drift rate
+trust.kappa = 0.05
+trust.radius = 5
