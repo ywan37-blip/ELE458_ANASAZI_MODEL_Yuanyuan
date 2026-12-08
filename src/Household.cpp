@@ -90,6 +90,9 @@ int Household::getMaizeStorage(){
 	return maizeStorage;
 }
 
+void Household::addMaize(int amount){
+	maizeStorage += amount;
+}
 
 void Household::addFood(double kg)
 {

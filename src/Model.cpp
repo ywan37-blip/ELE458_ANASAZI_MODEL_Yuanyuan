@@ -70,6 +70,8 @@ AnasaziModel::AnasaziModel(std::string propsFile, int argc, char** argv, boost::
 
 	testFixedHarvest = props->contains("test.fixed.harvest") ? repast::strToDouble(props->getProperty("test.fixed.harvest")) : 0.0;
 	testFixedSoil    = props->contains("test.fixed.soil")    ? repast::strToDouble(props->getProperty("test.fixed.soil"))    : 0.0;
+	if (props->contains("test.fixed.harvest.on")) testFixedHarvestOn = (props->getProperty("test.fixed.harvest.on") == "true");
+	if (props->contains("test.fixed.soil.on"))    testFixedSoilOn    = (props->getProperty("test.fixed.soil.on") == "true");
 
 	initializeRandom(*props, comm);
 	repast::Point<double> origin(0,0);
@@ -136,6 +138,23 @@ AnasaziModel::AnasaziModel(std::string propsFile, int argc, char** argv, boost::
 	std::cout << "outputdir='" << outputdir << "' viewerOutput=" << viewerOutput << std::endl;
 	std::cout << "Features: trust=" << useTrustNetwork << " reactive=" << useReactiveEnvironment << " soil=" << useSoilFertility << std::endl;
 
+	if (useTrustNetwork)
+	{
+		TrustParams tp;
+		tp.tKin      = props->contains("trust.kin")       ? repast::strToDouble(props->getProperty("trust.kin"))       : 0.8;
+		tp.t0        = props->contains("trust.neighbour") ? repast::strToDouble(props->getProperty("trust.neighbour")) : 0.4;
+		tp.threshold = props->contains("trust.threshold") ? repast::strToDouble(props->getProperty("trust.threshold")) : 0.2;
+		tp.theta     = props->contains("trust.theta")     ? repast::strToDouble(props->getProperty("trust.theta"))     : 0.5;
+		tp.mu        = props->contains("trust.mu")        ? repast::strToDouble(props->getProperty("trust.mu"))        : 1.0;
+		tp.eta       = props->contains("trust.eta")       ? repast::strToDouble(props->getProperty("trust.eta"))       : 0.1;
+		tp.delta     = props->contains("trust.delta")     ? repast::strToDouble(props->getProperty("trust.delta"))     : 0.2;
+		tp.kappa     = props->contains("trust.kappa")     ? repast::strToDouble(props->getProperty("trust.kappa"))     : 0.05;
+		tp.radius    = props->contains("trust.radius")    ? repast::strToInt(props->getProperty("trust.radius"))       : 5;
+		tp.need = param.householdNeed;
+		tp.maxStorage = param.maxStorage;
+		trustNet = new TrustNetwork(tp, outputdir);
+	}
+
 	string resultFile = props->getProperty("result.file");
 
 	houseNumout.open(outputdir+"/"+resultFile);
@@ -177,6 +196,7 @@ populationErrorOut
 AnasaziModel::~AnasaziModel()
 {
 	delete props;
+	delete trustNet;
 	houseNumout.close();
 	populationErrorOut.close();
 	if (reactiveOut.is_open()) reactiveOut.close();
@@ -209,7 +229,7 @@ void AnasaziModel::initAgents()
 		{
 			repast::AgentId id(LocationID, rank, 1);
 			double soil = soilGen->next();   // always draw, so the random stream stays aligned
-			if (testMode != 0 && testFixedSoil > 0 && inWindow(i, j)) soil = testFixedSoil;
+			if (testMode != 0 && testFixedSoilOn && testFixedSoil > 0 && inWindow(i, j)) soil = testFixedSoil;
 			Location* agent = new Location(id, soil, vegStart);
 			locationContext.addAgent(agent);
 			locationSpace->moveTo(id, repast::Point<int>(i, j));
@@ -262,7 +282,7 @@ void AnasaziModel::initAgents()
 	int noOfAgents  = repast::strToInt(props->getProperty("count.of.agents"));
 	if (testMode == 1) noOfAgents = 0;
 	if (testMode == 2) {
-		noOfAgents = 1;
+		noOfAgents = props->contains("test.households") ? repast::strToInt(props->getProperty("test.households")) : 1;
 		enableFission = true;  // Change to true when you want fission enabled
 	}
 	int xMin = 0, xMax = boardSizeX - 1, yMin = 0, yMax = boardSizeY - 1;
@@ -948,7 +968,7 @@ void  AnasaziModel::updateLocationProperties()
 			int y = yieldFromPdsi(z,mz);
 			double noise = yieldGen->next();   // always draw, so the random stream stays aligned
 			Location* loc = locationList[0];
-			if (testMode != 0 && testFixedHarvest > 0 && isActive(loc))
+			if (testMode != 0 && testFixedHarvestOn && testFixedHarvest > 0 && isActive(loc))
 			{
 				// fixed climate: same expected harvest every year, still scaled by soil quality
 				y = (int)(testFixedHarvest / param.harvestAdjustment + 0.5);
@@ -982,6 +1002,7 @@ void AnasaziModel::updateHouseholdProperties()
                 int mStorage = household->splitMaizeStored(param.maizeStorageRatio);
                 Household* newAgent = new Household(id, 0, deathAgeGen->next(), mStorage);
                 context.addAgent(newAgent);
+		if (trustNet) trustNet->setParent(newAgent->getId().id(), household->getId().id());
 
                 std::vector<int> loc;
                 householdSpace->getLocation(household->getId(), loc);
@@ -1048,9 +1069,11 @@ bool AnasaziModel::fieldSearch(Household* household)
 void AnasaziModel::removeHousehold(Household* household)
 {
 	//std::cout << "REMOVED household, tick "
-         // << repast::RepastProcess::instance()->getScheduleRunner().currentTick()
-         // << ", old age: " << household->death()
-         // << ", had field: " << (household->getAssignedField() != NULL) << std::endl;
+        //<< repast::RepastProcess::instance()->getScheduleRunner().currentTick()
+        //<< ", old age: " << household->death()
+        //<< ", had field: " << (household->getAssignedField() != NULL) << std::endl;
+
+	if (trustNet) trustNet->forget(household->getId().id());
 
 	repast::AgentId id = household->getId();
 
@@ -1233,7 +1256,27 @@ Location* AnasaziModel::searchNeibourhoodforResidence(
 
 	return newLocation;
 }
-void AnasaziModel::updateTrustNetwork() {}        // Tocomplete
+
+void AnasaziModel::updateTrustNetwork()
+{
+	if (!trustNet) return;
+	std::vector<TrustNetwork::Member> members;
+	repast::SharedContext<Household>::const_iterator it = context.begin();
+	repast::SharedContext<Household>::const_iterator end = context.end();
+	while (it != end)
+	{
+		Household* hh = (&**it);
+		it++;
+		std::vector<int> loc;
+		householdSpace->getLocation(hh->getId(), loc);
+		if (loc.empty() || hh->getAssignedField() == NULL) continue;
+		TrustNetwork::Member m;
+		m.household = hh; m.x = loc[0]; m.y = loc[1];
+		members.push_back(m);
+	}
+	trustNet->step(year, members);
+}
+
 void AnasaziModel::updateSoilFertility() {}       // TOcomplete
 
 
@@ -1396,6 +1439,8 @@ void AnasaziModel::writeEnvironmentRow()
 			predSum += cells[i]->predators;
 			n++;
 		}
+	reactiveOut << year << "," << (n ? sum / n : 0) << "," << lowest << std::endl;
+}
 		reactiveOut << year << "," << (n ? sum / n : 0) << "," << lowest << ","
 	            << (n ? preySum / n : 0) << "," << preySum << "," << predSum << ","
 	            << preyHunted << std::endl;
