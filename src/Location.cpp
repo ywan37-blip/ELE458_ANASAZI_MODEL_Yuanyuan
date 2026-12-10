@@ -6,6 +6,7 @@
 #include "repast_hpc/Point.h"
 #include "repast_hpc/Random.h"
 #include <vector>
+#include <algorithm>
 
 Location::Location(repast::AgentId FieldID, double soilQual, double vegStart){
 	LocationID = FieldID;
@@ -67,6 +68,16 @@ void Location::calculateYield(int y, double Ha, double gen)
 	//y is YieldLevel, Ha is Harvest Adjust and q is soil quality
 	double baseYield = y * soilQuality * Ha;
 	expectedHarvest = baseYield*(1+gen);
+}
+
+// prey on this tile eat part of the crop: returns the kg lost
+double Location::cropDamage(double rate, double maxLoss, double preyCap)
+{
+	if (rate <= 0 || preyCap <= 0 || expectedHarvest <= 0) return 0.0;
+	double lossFraction = std::min(maxLoss, rate * prey / preyCap);   // more prey -> bigger share lost, capped
+	double lost = expectedHarvest * lossFraction;
+	expectedHarvest = (int)(expectedHarvest - lost + 0.5);            // expectedHarvest is an int (kg)
+	return lost;
 }
 
 void Location::checkWater(bool existStreams, bool existAlluvium, int x, int y, int year)
@@ -148,3 +159,5 @@ void Location::huntPrey(const ReactiveParams& p, double immigrants)
 	predators += p.predConversion * eaten - p.predMortality * predators + immigrants;
 	predators = std::max(0.0, predators);
 }
+
+

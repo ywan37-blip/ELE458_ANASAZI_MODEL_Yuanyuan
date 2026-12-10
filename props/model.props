@@ -105,6 +105,10 @@ prey.cap = 2.0
 prey.growth = 0.5
 prey.move = 0.1
 
+# crop damage by prey: fraction of a tile's harvest lost = min(max, rate * prey / prey.cap)
+crop.damage.rate = 0.1
+crop.damage.max = 0.5
+
 # Predators (used when env.level = 2), per hectare = per tile (calibrate)
 # start density, fraction moving each year, area searched per year (ha),
 # most prey one predator eats per year, new predators per prey eaten,

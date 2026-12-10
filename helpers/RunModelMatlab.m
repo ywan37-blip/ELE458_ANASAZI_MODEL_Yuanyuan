@@ -1,4 +1,4 @@
-function RunModelMatlab(startSeed, endSeed, runLabel)
+function RunModelMatlab(startSeed, endSeed, runLabel, extra)
 %RUNMODELMATLAB  Run the model for seeds startSeed..endSeed, all in parallel.
 %
 %   RunModelMatlab(1, 10)              seeds 1 to 10
@@ -14,12 +14,15 @@ props = fileread(fullfile(modelDir, 'props', 'model.props'));
 if nargin < 1 || isempty(startSeed)
     startSeed = str2double(regexp(props, '(?m)^\s*random\.seed\.start\s*=\s*(\d+)', 'tokens', 'once'));
 end
+
 if nargin < 2 || isempty(endSeed)
     endSeed = str2double(regexp(props, '(?m)^\s*random\.seed\.end\s*=\s*(\d+)', 'tokens', 'once'));
 end
 if nargin < 3 || strlength(string(runLabel)) == 0
     runLabel = "run";
 end
+if nargin < 4, extra = ""; end
+
 if isnan(startSeed), startSeed = 1; end
 if isnan(endSeed),   endSeed = startSeed; end
 if endSeed < startSeed
@@ -31,8 +34,8 @@ nProcs = max(2, endSeed - startSeed + 1);   % one process per seed (at least 2, 
 % build, then run; the seed range is passed on the command line, so model.props is not changed
 cmd = sprintf(['unset LD_LIBRARY_PATH; cd "%s" && make && ' ...
                'mpirun --oversubscribe -np %d ./bin/main.exe ./props/config.props ./props/model.props ' ...
-               'random.seed.start=%d random.seed.end=%d run.name=%s'], ...
-              modelDir, nProcs, startSeed, endSeed, runLabel);
+                              'random.seed.start=%d random.seed.end=%d run.name=%s %s'], ...
+              modelDir, nProcs, startSeed, endSeed, runLabel,extra);
 
 fprintf('Running seeds %d-%d (%d processes)\n', startSeed, endSeed, nProcs);
 status = system(cmd);

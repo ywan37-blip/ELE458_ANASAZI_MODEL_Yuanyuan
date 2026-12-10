@@ -171,6 +171,7 @@ public:
 	void updateEnvironment();
 
 	void writeEnvironment();
+	void writeEnvironmentRow(int rowYear);
 	void writeCellYears();
 	void writeHouseHolds();
 	void updateTrustNetwork();
