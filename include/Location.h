@@ -19,6 +19,8 @@ struct ReactiveParams {
 	double preyCap = 2.0;      // prey per hectare a fully vegetated tile can hold
 	double preyGrowth = 0.5;   // breeding rate per year
 	double preyMove = 0.1;     // fraction of a tile's prey that moves to neighbours each year
+	double cropDamageRate = 0.1;   // harvest fraction lost per (prey / preyCap)
+	double cropDamageMax  = 0.5;   // most a tile can lose
 	double predStart = 0.002;      // predators per hectare at the start
 	double predMove = 0.3;         // fraction of a tile's predators that moves to neighbours each year
 	double predAttack = 160;       // hectares a predator effectively searches per year
@@ -29,6 +31,9 @@ struct ReactiveParams {
 	int    huntRadius = 5;         // cells (100 m each) from home that a household hunts over
 	double huntRate = 0.1;         // share of the prey in range taken per year (0 = no hunting)
 	double huntMeat = 0.5;         // kg of maize-equivalent food per prey animal
+	bool recordSpinup = false;
+	double cropDamageRate = 0.1;   // harvest fraction lost per (prey / preyCap)
+	double cropDamageMax  = 0.5;   // most a tile can lose
 };
 
 class Location{
@@ -99,9 +104,11 @@ public:
 	//prey
 	double prey = 0;                                  // prey per hectare on this tile
 	void growPrey(const ReactiveParams& p);
+	double cropDamage(double rate, double maxLoss, double preyCap);
 	//predators
 	double predators = 0;                             // predators per hectare on this tile
-	void huntPrey(const ReactiveParams& p, double immigrants);              
+	void huntPrey(const ReactiveParams& p, double immigrants);  
+	double cropDamage(double rate, double maxLoss, double preyCap);   // cuts expectedHarvest, returns kg lost
 	void growPredators(const ReactiveParams& p);
 
 	int getZone();
