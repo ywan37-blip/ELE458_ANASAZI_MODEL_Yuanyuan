@@ -138,7 +138,8 @@ private:
 	void movePrey();
 	void movePredators();
 	void householdsHunt();
-	double preyHunted = 0;                            // prey taken by all households this year (for output)
+	double preyHunted = 0;
+	double cropGrown = 0, cropLost = 0;   // kg on farmed fields this year, before damage and lost to prey      // prey taken by all households this year (for output)
 	int valleyTiles = 0;                              // number of valley tiles, to share out immigrants
 	std::ofstream reactiveOut;
 

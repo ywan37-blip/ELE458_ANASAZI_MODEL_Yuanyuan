@@ -975,10 +975,10 @@ void  AnasaziModel::updateLocationProperties()
 				noise = 0.0;
 			}
 						loc->calculateYield(y, param.harvestAdjustment, noise);
-			if (envParam.level >= 1)                                   // prey exist from level 1 up
+			if (envParams.level >= 1)                                   // prey exist from level 1 up
 			{
 				double before = loc->getExpectedYield();
-				double lost = loc->cropDamage(envParam.cropDamageRate, envParam.cropDamageMax, envParam.preyCap);
+				double lost = loc->cropDamage(envParams.cropDamageRate, envParams.cropDamageMax, envParams.preyCap);
 				if (loc->getState() == 2) { cropGrown += before; cropLost += lost; }   // 2 = a farmed field
 			}
 				}
