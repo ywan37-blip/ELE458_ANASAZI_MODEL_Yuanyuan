@@ -110,6 +110,36 @@ AnasaziModel::AnasaziModel(std::string propsFile, int argc, char** argv, boost::
 	param.harvestAdjustment = repast::strToDouble(props->getProperty("harvest.adj"));
 	param.maizeStorageRatio = repast::strToDouble(props->getProperty("new.household.ini.maize"));
 
+    if (props->contains("soil.degradation"))
+    {
+    param.soilDegradation = repast::strToDouble(
+        props->getProperty("soil.degradation"));
+    }
+    else
+    {
+    param.soilDegradation = 0.02;
+    }
+
+    if (props->contains("soil.recovery"))
+    {
+    param.soilRecovery = repast::strToDouble(
+        props->getProperty("soil.recovery"));
+    }
+    else
+    {
+    param.soilRecovery = 0.01;
+    }
+
+    if (props->contains("soil.min.quality"))
+    {
+    param.soilMinQuality = repast::strToDouble(
+        props->getProperty("soil.min.quality"));
+    }
+    else
+{
+    param.soilMinQuality = 0.50;
+}
+
 	year = param.startYear;
 	stopAt = param.endYear - param.startYear + 1;
 	fissionGen = new repast::DoubleUniformGenerator(repast::Random::instance()->createUniDoubleGenerator(0,1));
@@ -185,7 +215,7 @@ populationErrorOut
 
 
 	cellOut.open(outputdir + "/cell_years.csv");
-	cellOut << "year,x,y,yield,water,state"<< endl;
+	cellOut << "year,x,y,yield,water,state,soil_quality"<< endl;
 
 	householdOut.open(outputdir + "/household.csv");
 	householdOut << "year,id,house_x,house_y,field_x,field_y,maize,age"<< endl;
@@ -905,8 +935,9 @@ void AnasaziModel::writeCellYears(){
 			cellOut << year << "," << i << "," << j << ","
 			<< loc -> getExpectedYield() << ","
 			<< loc -> getWater() << ","
-			<< loc -> getState()
-        	<< "\n";
+		    << loc -> getState() << ","
+            << loc -> getSoilQuality()
+            << "\n";
 
 		}
 	}
@@ -1264,6 +1295,26 @@ Location* AnasaziModel::searchNeibourhoodforResidence(
 	return newLocation;
 }
 
+void AnasaziModel::updateSoilFertility()
+{
+    for (int i = 0; i < boardSizeX; i++)
+    {
+        for (int j = 0; j < boardSizeY; j++)
+        {
+            Location* loc = locationSpace->getObjectAt(
+                repast::Point<int>(i, j));
+
+            if (loc != nullptr && isActive(loc))
+            {
+                loc->updateSoilQuality(
+                    param.soilDegradation,
+                    param.soilRecovery,
+                    param.soilMinQuality);
+            }
+        }
+    }
+}
+
 void AnasaziModel::updateTrustNetwork()
 {
 	if (!trustNet) return;
@@ -1284,7 +1335,7 @@ void AnasaziModel::updateTrustNetwork()
 	trustNet->step(year, members);
 }
 
-void AnasaziModel::updateSoilFertility() {}       // TOcomplete
+
 
 
 /* 

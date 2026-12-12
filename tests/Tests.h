@@ -1,7 +1,6 @@
 #ifndef TESTS_H
 #define TESTS_H
 
-
 bool testModelRuns();
 bool testMSE();
 
@@ -25,5 +24,10 @@ bool testVegetationStability();
 bool testReactiveEnvironmentSwitch();
 
 int runTests();
+bool testModelRuns();
+bool testSoilFixedWindow();
+bool testSoilYieldScaling();
+bool testSoilDegradationAndFloor();
+bool testSoilFallowRecovery();
 
 #endif

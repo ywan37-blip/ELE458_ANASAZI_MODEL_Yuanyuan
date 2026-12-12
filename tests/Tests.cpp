@@ -23,27 +23,30 @@ std::string getCurrentDate() {
 int runTests() {
     // Add new tests here
     TestCase tests[] = {
-    {"Model runs", testModelRuns},
-    {"MSE calculation", testMSE},
+        TestCase{"Model runs", testModelRuns},
+        TestCase{"Soil fixed window initialization", testSoilFixedWindow},
+        TestCase{"Soil yield linear scaling", testSoilYieldScaling},
+        TestCase{"Soil degradation and min floor", testSoilDegradationAndFloor},
+        TestCase{"Soil fallow recovery and max cap", testSoilFallowRecovery},
+        TestCase{"MSE calculation", testMSE},
 
-    {"VEG-01 Initialisation", testVegetationInitialisation},
-    {"VEG-02 Non-valley", testNonValleyVegetation},
-    {"VEG-03 Logistic growth", testVegetationGrowth},
-    {"VEG-04 Carrying capacity", testVegetationCarryingCapacity},
-    {"VEG-05 Zero growth", testVegetationZeroGrowth},
-    {"VEG-06 Wetness", testVegetationWetness},
-    {"VEG-07 Grazing", testVegetationGrazing},
-    {"VEG-08 Soil enabled", testVegetationSoilEnabled},
-    {"VEG-09 Soil disabled", testVegetationSoilDisabled},
-    {"VEG-10 Lower bound", testVegetationLowerBound},
-    {"VEG-11 Upper bound", testVegetationUpperBound},
+        TestCase{"VEG-01 Initialisation", testVegetationInitialisation},
+        TestCase{"VEG-02 Non-valley", testNonValleyVegetation},
+        TestCase{"VEG-03 Logistic growth", testVegetationGrowth},
+        TestCase{"VEG-04 Carrying capacity", testVegetationCarryingCapacity},
+        TestCase{"VEG-05 Zero growth", testVegetationZeroGrowth},
+        TestCase{"VEG-06 Wetness", testVegetationWetness},
+        TestCase{"VEG-07 Grazing", testVegetationGrazing},
+        TestCase{"VEG-08 Soil enabled", testVegetationSoilEnabled},
+        TestCase{"VEG-09 Soil disabled", testVegetationSoilDisabled},
+        TestCase{"VEG-10 Lower bound", testVegetationLowerBound},
+        TestCase{"VEG-11 Upper bound", testVegetationUpperBound},
 
-    {"HV-01 Biomass recovery", testVegetationRecovery},
-    {"HV-01 Biomass recovery", testVegetationRecovery},
-    {"HV-02 Growth sensitivity", testVegetationGrowthSensitivity},
-    {"HV-03 Ecological spin-up", testVegetationSpinup},
-    {"HV-04 Biomass stability", testVegetationStability},
-    {"HV-05 Feature switch", testReactiveEnvironmentSwitch}
+        TestCase{"HV-01 Biomass recovery", testVegetationRecovery},
+        TestCase{"HV-02 Growth sensitivity", testVegetationGrowthSensitivity},
+        TestCase{"HV-03 Ecological spin-up", testVegetationSpinup},
+        TestCase{"HV-04 Biomass stability", testVegetationStability},
+        TestCase{"HV-05 Feature switch", testReactiveEnvironmentSwitch}
     };
 
     int total = sizeof(tests) / sizeof(tests[0]);

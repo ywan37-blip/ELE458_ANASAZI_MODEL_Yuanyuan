@@ -11,6 +11,7 @@
 Location::Location(repast::AgentId FieldID, double soilQual, double vegStart){
 	LocationID = FieldID;
 	soilQuality = 1 + soilQual;
+	initialSoilQuality = soilQuality;
 	vegetationStart = vegStart;
 	vegetation = 0;            // set once the zone is known (setZones)
 	isWater = false;
@@ -43,6 +44,33 @@ int Location::getExpectedYield(){
 //get expected soil quality
 double Location::getSoilQuality(){
 	return soilQuality;
+}
+
+void Location::updateSoilQuality(double degradationRate,
+                                 double recoveryRate,
+                                 double minSoilQuality)
+{
+    if (state == 2)
+    {
+        soilQuality = soilQuality - degradationRate;
+
+        if (soilQuality < minSoilQuality)
+        {
+            soilQuality = minSoilQuality;
+        }
+    }
+    else if (state == 0)
+    {
+        if (soilQuality < initialSoilQuality)
+        {
+            soilQuality = soilQuality + recoveryRate;
+
+            if (soilQuality > initialSoilQuality)
+            {
+                soilQuality = initialSoilQuality;
+            }
+        }
+    }
 }
 
 int Location::getZone(){

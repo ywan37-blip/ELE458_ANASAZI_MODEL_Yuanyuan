@@ -76,6 +76,9 @@ private:
 		double fertilityProbability;
 		double harvestAdjustment;
 		double maizeStorageRatio;
+		double soilDegradation;
+        double soilRecovery;
+        double soilMinQuality;
 	} param;
 
 	struct PDSI

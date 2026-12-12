@@ -73,6 +73,7 @@ private:
     //int presentHarvest;
     int expectedHarvest;
     double soilQuality;
+    double initialSoilQuality;     // dynamic soil: what an empty tile recovers back to
     double vegetationStart;
 
 
@@ -90,6 +91,9 @@ public:
 
     int getExpectedYield();
     double getSoilQuality();
+
+    // dynamic soil: farmed fields lose quality, empty tiles recover towards their starting value
+    void updateSoilQuality(double degradationRate, double recoveryRate, double minSoilQuality);
 
     // reactive environment
     // vegetation
