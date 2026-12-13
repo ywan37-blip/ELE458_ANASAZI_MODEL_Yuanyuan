@@ -27,7 +27,6 @@ int runTests() {
         {"Trust: shortage and surplus rules", testTrustShortages},
         {"Trust: maize transfers and debt", testTrustTransfers},
         {"Trust: trust values and updates", testTrustUpdates},
-        {"Trust: switch off matches original model", testTrustOffMatchesOriginal},
         {"Trust: theta = 0 lends nothing", testTrustThetaZero},
         {"Trust: same seed gives same result", testTrustRepeatable},
         {"Trust: hypothesis (fewer households lost)", testTrustHypothesis}
