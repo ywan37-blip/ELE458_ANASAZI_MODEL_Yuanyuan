@@ -89,3 +89,12 @@ int Household::getAge(){
 int Household::getMaizeStorage(){
 	return maizeStorage;
 }
+
+void Household::addMaize(int amount){
+	maizeStorage += amount;
+}
+
+void Household::addFood(double kg)
+{
+	maizeStorage += (int)(kg + 0.5);                  // store is whole kg, so round to the nearest
+}

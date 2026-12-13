@@ -10,6 +10,7 @@
 Location::Location(repast::AgentId FieldID, double soilQual, double vegStart){
 	LocationID = FieldID;
 	soilQuality = 1 + soilQual;
+	initialSoilQuality = soilQuality;
 	vegetationStart = vegStart;
 	vegetation = 0;            // set once the zone is known (setZones)
 	isWater = false;
@@ -42,6 +43,33 @@ int Location::getExpectedYield(){
 //get expected soil quality
 double Location::getSoilQuality(){
 	return soilQuality;
+}
+
+void Location::updateSoilQuality(double degradationRate,
+                                 double recoveryRate,
+                                 double minSoilQuality)
+{
+    if (state == 2)
+    {
+        soilQuality = soilQuality - degradationRate;
+
+        if (soilQuality < minSoilQuality)
+        {
+            soilQuality = minSoilQuality;
+        }
+    }
+    else if (state == 0)
+    {
+        if (soilQuality < initialSoilQuality)
+        {
+            soilQuality = soilQuality + recoveryRate;
+
+            if (soilQuality > initialSoilQuality)
+            {
+                soilQuality = initialSoilQuality;
+            }
+        }
+    }
 }
 
 int Location::getZone(){
@@ -129,4 +157,22 @@ void Location::growVegetation(double f, const ReactiveParams& p, double grazing)
 	         + p.vegGrowth * f * q * vegetation * (1.0 - vegetation)   // logistic regrowth
 	         - p.vegGrazing * grazing * vegetation;                     // eaten by prey
 	vegetation = std::min(1.0, std::max(0.01, v));                      // keep 0.01 .. 1
+}
+
+// one year of prey breeding on this tile; how many it can hold depends on its vegetation
+void Location::growPrey(const ReactiveParams& p)
+{
+	double K = p.preyCap * vegetation;               // room for prey on this tile
+	if (K <= 0) { prey = 0; return; }
+	prey = (1.0 + p.preyGrowth) * prey / (1.0 + p.preyGrowth * prey / K);
+}
+
+// one year of predators on this tile: they eat prey, breed from what they eat, some die, a few arrive
+void Location::huntPrey(const ReactiveParams& p, double immigrants)
+{
+	double perPredator = p.predAttack * prey / (1.0 + p.predAttack * prey / p.predMaxKill);   // prey each predator eats
+	double eaten = std::min(prey, perPredator * predators);                                    // can't eat more than there are
+	prey -= eaten;
+	predators += p.predConversion * eaten - p.predMortality * predators + immigrants;
+	predators = std::max(0.0, predators);
 }

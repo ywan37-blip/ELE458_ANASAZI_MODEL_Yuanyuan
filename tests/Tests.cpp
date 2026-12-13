@@ -23,14 +23,43 @@ std::string getCurrentDate() {
 int runTests() {
     // Add new tests here
     TestCase tests[] = {
-        {"Model runs", testModelRuns},
-        {"Trust: shortage and surplus rules", testTrustShortages},
-        {"Trust: maize transfers and debt", testTrustTransfers},
-        {"Trust: trust values and updates", testTrustUpdates},
-        {"Trust: theta = 0 lends nothing", testTrustThetaZero},
-        {"Trust: same seed gives same result", testTrustRepeatable},
-        {"Trust: hypothesis (fewer households lost)", testTrustHypothesis}
+        TestCase{"Model runs", testModelRuns},
+        TestCase{"Soil fixed window initialization", testSoilFixedWindow},
+        TestCase{"Soil yield linear scaling", testSoilYieldScaling},
+        TestCase{"Soil degradation and min floor", testSoilDegradationAndFloor},
+        TestCase{"Soil fallow recovery and max cap", testSoilFallowRecovery},
+        TestCase{"MSE calculation", testMSE},
+
+        TestCase{"VEG-01 Initialisation", testVegetationInitialisation},
+        TestCase{"VEG-02 Non-valley", testNonValleyVegetation},
+        TestCase{"VEG-03 Logistic growth", testVegetationGrowth},
+        TestCase{"VEG-04 Carrying capacity", testVegetationCarryingCapacity},
+        TestCase{"VEG-05 Zero growth", testVegetationZeroGrowth},
+        TestCase{"VEG-06 Wetness", testVegetationWetness},
+        TestCase{"VEG-07 Grazing", testVegetationGrazing},
+        TestCase{"VEG-08 Soil enabled", testVegetationSoilEnabled},
+        TestCase{"VEG-09 Soil disabled", testVegetationSoilDisabled},
+        TestCase{"VEG-10 Lower bound", testVegetationLowerBound},
+        TestCase{"VEG-11 Upper bound", testVegetationUpperBound},
+
+        TestCase{"HV-01 Biomass recovery", testVegetationRecovery},
+        TestCase{"HV-02 Growth sensitivity", testVegetationGrowthSensitivity},
+        TestCase{"HV-03 Ecological spin-up", testVegetationSpinup},
+        TestCase{"HV-04 Biomass stability", testVegetationStability},
+        TestCase{"HV-05 Feature switch", testReactiveEnvironmentSwitch},
+
+        TestCase{"Trust: shortage and surplus rules", testTrustShortages},
+        TestCase{"Trust: maize transfers and debt", testTrustTransfers},
+        TestCase{"Trust: trust values and updates", testTrustUpdates},
+        TestCase{"Trust: theta = 0 lends nothing", testTrustThetaZero},
+        TestCase{"Trust: same seed gives same result", testTrustRepeatable},
+        TestCase{"Trust: hypothesis (fewer households lost)", testTrustHypothesis}
     };
+      
+      
+      
+      
+  
 
     int total = sizeof(tests) / sizeof(tests[0]);
     int passed = 0;
