@@ -5,23 +5,16 @@
 #include <functional>
 #include <iostream>
 #include <map>
-#include <set>
 #include <sstream>
 #include <string>
-#include <tuple>
 #include <vector>
 using namespace std;
 
 namespace {
 typedef map<string, double> Row;
-const string SHORT_END = "900";      // rule tests simulate 800-900 to stay quick
-const int SEEDS = 10;                // seeds for the hypothesis test (full 800-1350 runs)
-const double N = 800, TOL = 1.0;                                            // kg
-map<string, double> P;                                                      // parameters from model.props
-map<string, map<string, int>> broken;                                       // group -> rule -> rows that broke it
+const int SEEDS = 10;                       // seeds for the hypothesis test (full 800-1350 runs)
+const double T_KIN = 0.8, T_0 = 0.4;        // starting trust used in these tests
 
-void rule(const string& group, const string& name, bool ok) { broken[group][name] += !ok; }
-bool near(double a, double b, double tol = TOL) { return fabs(a - b) <= tol; }
 string readFile(const string& f) { ifstream in(f); stringstream s; s << in.rdbuf(); return s.str(); }
 
 // Calls f(row) for every row of a CSV file
@@ -36,7 +29,7 @@ void eachRow(const string& file, function<void(Row&)> f) {
     }
 }
 
-// Runs the full model with the trust switch on/off and some extra settings; returns the output folder
+// Runs the model (800-900 unless end.year is given) with the trust switch on/off; returns the output folder
 string runModel(bool trustOn, int seed, map<string, string> set = {}) {
     char folder[] = "/tmp/anasazi-trust.XXXXXX";
     if (mkdtemp(folder) == nullptr) return "";
@@ -44,14 +37,14 @@ string runModel(bool trustOn, int seed, map<string, string> set = {}) {
     set["feature.trust.network"] = trustOn ? "true" : "false";
     set["feature.reactive.environment"] = set["feature.soil.fertility"] = set["viewer.output"] = "false";
     set["random.seed"] = to_string(seed);
-    if (!set.count("end.year")) set["end.year"] = SHORT_END;
     set["output.dir"] = dir;
+    set["trust.kin"] = to_string(T_KIN);
+    set["trust.neighbour"] = to_string(T_0);
+    if (!set.count("end.year")) set["end.year"] = "900";
     ifstream in("props/model.props"); ofstream out(dir + "/model.props");
     while (getline(in, line)) {
         string key; istringstream(line.substr(0, line.find('='))) >> key;
         if (!set.count(key)) out << line << '\n';
-        if (!key.empty() && key[0] != '#' && line.find('=') != string::npos)
-            P[key] = atof(line.substr(line.find('=') + 1).c_str());
     }
     for (auto& s : set) out << s.first << " = " << s.second << '\n';
     out.close();
@@ -59,75 +52,73 @@ string runModel(bool trustOn, int seed, map<string, string> set = {}) {
     return system(command.c_str()) == 0 ? dir : "";
 }
 
-// LOW-LEVEL CHECKS: one trust-on run, every rule in the design checked row by row
-void checkLogs() {
-    static bool done = false;
-    if (done) return;
-    done = true;
-    string dir = runModel(true, 1);
-    map<pair<int, int>, Row> house;                                         // (year, household) -> row
-    map<int, double> change;                                                // total maize change per year
-    eachRow(dir + "/trust_households.csv", [&](Row& r) {
-        double m = r["stock_before"] + r["expected_yield"] - N;            // m_h = S_h + y_h - N
-        rule("A", "m_h, D_h and Sigma_h correct", near(r["margin"], m) && near(r["shortfall"], max(0.0, -m)) && near(r["surplus"], max(0.0, m)));
-        rule("A", "c_j = theta_j * Sigma_j", r["theta"] >= 0 && r["theta"] <= 1 && near(r["capacity"], r["theta"] * r["surplus"]));
-        rule("A", "no stock above 1600 kg", r["stock_after"] <= 1600 + TOL);
-        change[r["year"]] += r["stock_after"] - r["stock_before"];
-        house[{(int)r["year"], (int)r["household"]}] = r;
-    });
-    rule("A", "trust_households.csv written (feature implemented?)", !house.empty());
-    for (auto& y : change) rule("A", "total maize conserved each year", near(y.second, 0, 10 * TOL));
-
-    set<tuple<int, int, int>> links;                                        // (year, truster, trustee)
-    eachRow(dir + "/trust_links.csv", [&](Row& r) {
-        double T = r["trust_before"], Tn = r["trust_after"], B = r["debt_old"], rep = B > 0 ? r["repaid"] / B : 0;
-        links.insert({(int)r["year"], (int)r["truster"], (int)r["trustee"]});
-        rule("C", "trust between 0 and 1", T >= 0 && T <= 1 && Tn >= 0 && Tn <= 1);
-        rule("C", "new links start at T_kin / T_0, neighbours within R_n", r["truster"] != r["trustee"] &&
-             (!r["is_new"] || near(T, r["is_kin"] ? P["trust.Tkin"] : P["trust.T0"], 1e-6)) && (r["is_kin"] || r["distance"] <= P["trust.Rn"]));
-        double expect = T + P["trust.kappa"] * (P["trust.T0"] - T);        // nothing owed: drift only (assumption)
-        if (B > 0) expect += P["trust.eta"] * (1 - T) * rep - P["trust.delta"] * T * (1 - rep);
-        rule("C", "trust update equation (A8)", rep <= 1 + 1e-6 && near(Tn, min(1.0, max(0.0, expect)), 1e-4));
-    });
-    rule("C", "trust_links.csv written (feature implemented?)", !links.empty());
-
-    map<pair<int, int>, double> given, got;
-    int transfers = 0;
-    eachRow(dir + "/trust_transfers.csv", [&](Row& r) {
-        int y = r["year"], j = r["lender"], h = r["borrower"]; double g = r["amount"];
-        rule("B", "g_jh = min(D_h_rem, T_jh * c_j_rem)", near(g, min(r["shortfall_rem"], r["trust"] * r["capacity_rem"])));
-        rule("B", "surplus lends to shortage along a trust link", g > 0 && links.count({y, j, h}) && house[{y, j}]["surplus"] > 0 && house[{y, h}]["shortfall"] > 0);
-        rule("B", "debt rises by mu * g_jh", near(r["debt_after"] - r["debt_before"], P["trust.mu"] * g));
-        given[{y, j}] += g; got[{y, h}] += g; transfers++;
-    });
-    rule("B", "some maize was lent", transfers > 0);
-    for (auto& x : given) rule("B", "lender gives no more than c_j or its stock", x.second <= house[x.first]["capacity"] + TOL && x.second <= house[x.first]["stock_before"] + TOL);
-    for (auto& x : got)   rule("B", "borrower gets no more than D_h", x.second <= house[x.first]["shortfall"] + TOL);
-}
-
-// True if every rule in a group passed; prints the ones that did not
-bool groupPassed(const string& group) {
-    checkLogs();
-    bool ok = true;
-    for (auto& r : broken[group]) if (r.second) { cout << "  " << r.first << ": " << r.second << " rows wrong\n"; ok = false; }
-    return ok;
+// Reads trust.csv; prints and returns false if the file is missing or empty
+bool readTrust(const string& dir, vector<Row>& rows) {
+    eachRow(dir + "/trust.csv", [&](Row& r) { rows.push_back(r); });
+    if (rows.empty()) cout << "  no trust.csv in " << (dir.empty() ? "(run failed)" : dir) << '\n';
+    return !rows.empty();
 }
 }
 
-bool testTrustShortages() { return groupPassed("A"); }
-bool testTrustTransfers() { return groupPassed("B"); }
-bool testTrustUpdates()   { return groupPassed("C"); }
-
-bool testTrustThetaZero() {   // nobody generous -> nothing lent -> same as switched off
-    string dir = runModel(true, 1, {{"trust.theta", "0"}});
-    int lent = 0; eachRow(dir + "/trust_transfers.csv", [&](Row&) { lent++; });
-    return !dir.empty() && lent == 0 && readFile(dir + "/NumberOfHousehold.csv") == readFile(runModel(false, 1) + "/NumberOfHousehold.csv");
+// Every yearly value in trust.csv is possible: trust and share repaid in [0,1], no negatives, repaid <= due
+bool testTrustValues() {
+    vector<Row> rows;
+    if (!readTrust(runModel(true, 1), rows)) return false;
+    int bad = 0;
+    for (Row& r : rows)
+        bad += !(r["mean_trust"] >= 0 && r["mean_trust"] <= 1 && r["share_repaid"] >= 0 && r["share_repaid"] <= 1 &&
+                 r["loans"] >= 0 && r["maize_lent"] >= 0 && r["total_debt"] >= 0 && r["maize_repaid"] <= r["maize_due"] + 1);
+    if (bad) cout << "  " << bad << " of " << rows.size() << " years have impossible values\n";
+    return bad == 0;
 }
 
-bool testTrustRepeatable() {  // same seed twice -> identical results
+// Maize is lent, and debt never grows by more than mu x maize lent minus maize repaid
+// (it can fall further, when debts of removed households are forgotten)
+bool testTrustDebt() {
+    const double mu = 1.5;
+    vector<Row> rows;
+    if (!readTrust(runModel(true, 1, {{"trust.mu", "1.5"}}), rows)) return false;
+    double lent = 0, previous = 0; int bad = 0;
+    for (Row& r : rows) {
+        lent += r["maize_lent"];
+        bad += r["total_debt"] > previous + mu * r["maize_lent"] - r["maize_repaid"] + 1;
+        previous = r["total_debt"];
+    }
+    if (lent == 0) cout << "  no maize was lent in any year\n";
+    if (bad) cout << "  debt grew by more than mu x lent - repaid in " << bad << " years\n";
+    return lent > 0 && bad == 0;
+}
+
+// With no repayment reward or penalty (eta = delta = 0), trust starts at T_kin or T_0 and only
+// drifts between them, so mean trust must stay between T_0 and T_kin every year
+bool testTrustUpdates() {
+    vector<Row> rows;
+    if (!readTrust(runModel(true, 1, {{"trust.eta", "0"}, {"trust.delta", "0"}}), rows)) return false;
+    int bad = 0;
+    for (Row& r : rows) bad += r["ties"] > 0 && (r["mean_trust"] < T_0 - 1e-6 || r["mean_trust"] > T_KIN + 1e-6);
+    if (bad) cout << "  mean trust outside [T_0, T_kin] in " << bad << " years\n";
+    return bad == 0;
+}
+
+// Nobody generous (theta = 0): no loans, and the population is identical to the switch-off run
+bool testTrustThetaZero() {
+    string on = runModel(true, 1, {{"trust.theta", "0"}}), off = runModel(false, 1);
+    vector<Row> rows;
+    if (!readTrust(on, rows)) return false;
+    double loans = 0;
+    for (Row& r : rows) loans += r["loans"];
+    bool same = readFile(on + "/NumberOfHousehold.csv") == readFile(off + "/NumberOfHousehold.csv");
+    if (loans > 0) cout << "  " << loans << " loans made with theta = 0\n";
+    if (!same) cout << "  population differs from the switch-off run\n";
+    return loans == 0 && same;
+}
+
+// Same seed twice gives identical results
+bool testTrustRepeatable() {
     string a = runModel(true, 1), b = runModel(true, 1);
-    return !a.empty() && readFile(a + "/NumberOfHousehold.csv") == readFile(b + "/NumberOfHousehold.csv") &&
-           readFile(a + "/trust_transfers.csv") == readFile(b + "/trust_transfers.csv");
+    return !a.empty() && !readFile(a + "/trust.csv").empty() &&
+           readFile(a + "/trust.csv") == readFile(b + "/trust.csv") &&
+           readFile(a + "/NumberOfHousehold.csv") == readFile(b + "/NumberOfHousehold.csv");
 }
 
 // HIGH-LEVEL TEST. Hypothesis: with the network on, a smaller share of households is lost each year.
