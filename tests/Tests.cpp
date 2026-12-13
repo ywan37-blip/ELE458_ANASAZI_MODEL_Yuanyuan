@@ -48,9 +48,9 @@ int runTests() {
         TestCase{"HV-04 Biomass stability", testVegetationStability},
         TestCase{"HV-05 Feature switch", testReactiveEnvironmentSwitch},
 
-        TestCase{"Trust: shortage and surplus rules", testTrustShortages},
-        TestCase{"Trust: maize transfers and debt", testTrustTransfers},
-        TestCase{"Trust: trust values and updates", testTrustUpdates},
+        TestCase{"Trust: yearly values are possible", testTrustValues},
+        TestCase{"Trust: maize lent and debt grows by mu", testTrustDebt},
+        TestCase{"Trust: trust stays between T_0 and T_kin", testTrustUpdates},
         TestCase{"Trust: theta = 0 lends nothing", testTrustThetaZero},
         TestCase{"Trust: same seed gives same result", testTrustRepeatable},
         TestCase{"Trust: hypothesis (fewer households lost)", testTrustHypothesis}
