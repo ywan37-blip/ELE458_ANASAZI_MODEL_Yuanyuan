@@ -24,8 +24,8 @@ bool testVegetationStability();
 bool testReactiveEnvironmentSwitch();
 
 int runTests();
-bool testTrustShortages();
-bool testTrustTransfers();
+bool testTrustValues();
+bool testTrustDebt();
 bool testTrustUpdates();
 bool testTrustThetaZero();
 bool testTrustRepeatable();
