@@ -161,6 +161,6 @@ $(TARGET): $(OBJS)
 test: compile bin/tests.exe
 	./bin/tests.exe
 
-bin/tests.exe: tests/TestMain.cpp tests/Tests.cpp tests/ModelTest.cpp tests/Tests.h | createfolders
-	$(CXX) $(CXXFLAGS) -Wall -Wextra tests/TestMain.cpp tests/Tests.cpp tests/ModelTest.cpp -o bin/tests.exe
+bin/tests.exe: tests/TestMain.cpp tests/Tests.cpp tests/ModelTest.cpp tests/TrustTest.cpp tests/Tests.h | createfolders
+	$(CXX) $(CXXFLAGS) -Wall -Wextra tests/TestMain.cpp tests/Tests.cpp tests/ModelTest.cpp tests/TrustTest.cpp -o bin/tests.exe
 
