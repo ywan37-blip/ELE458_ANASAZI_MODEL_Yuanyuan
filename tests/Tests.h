@@ -24,6 +24,12 @@ bool testVegetationStability();
 bool testReactiveEnvironmentSwitch();
 
 int runTests();
+bool testTrustValues();
+bool testTrustDebt();
+bool testTrustUpdates();
+bool testTrustThetaZero();
+bool testTrustRepeatable();
+bool testTrustHypothesis();
 bool testModelRuns();
 bool testSoilFixedWindow();
 bool testSoilYieldScaling();

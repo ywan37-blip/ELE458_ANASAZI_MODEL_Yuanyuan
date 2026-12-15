@@ -164,7 +164,8 @@ test: compile bin/tests.exe
 TEST_SOURCES := tests/TestMain.cpp tests/Tests.cpp \
                 tests/ModelTest.cpp tests/MSETest.cpp \
                 tests/VegetationTest.cpp \
-				tests/ReactiveEnvironmentTest.cpp
+				tests/ReactiveEnvironmentTest.cpp \
+        tests/TrustTest.cpp
 
 bin/tests.exe: $(TEST_SOURCES) tests/Tests.h \
                include/Location.h $(OBJ_DIR)/Location.o | createfolders

@@ -46,8 +46,20 @@ int runTests() {
         TestCase{"HV-02 Growth sensitivity", testVegetationGrowthSensitivity},
         TestCase{"HV-03 Ecological spin-up", testVegetationSpinup},
         TestCase{"HV-04 Biomass stability", testVegetationStability},
-        TestCase{"HV-05 Feature switch", testReactiveEnvironmentSwitch}
+        TestCase{"HV-05 Feature switch", testReactiveEnvironmentSwitch},
+
+        TestCase{"Trust: yearly values are possible", testTrustValues},
+        TestCase{"Trust: maize lent and debt grows by mu", testTrustDebt},
+        TestCase{"Trust: trust stays between T_0 and T_kin", testTrustUpdates},
+        TestCase{"Trust: theta = 0 lends nothing", testTrustThetaZero},
+        TestCase{"Trust: same seed gives same result", testTrustRepeatable},
+        TestCase{"Trust: hypothesis (fewer households lost)", testTrustHypothesis}
     };
+      
+      
+      
+      
+  
 
     int total = sizeof(tests) / sizeof(tests[0]);
     int passed = 0;
