@@ -1005,7 +1005,14 @@ void  AnasaziModel::updateLocationProperties()
 				y = (int)(testFixedHarvest / param.harvestAdjustment + 0.5);
 				noise = 0.0;
 			}
-			loc->calculateYield(y, param.harvestAdjustment, noise);		}
+						loc->calculateYield(y, param.harvestAdjustment, noise);
+			if (envParams.level >= 1)                                   // prey exist from level 1 up
+			{
+				double before = loc->getExpectedYield();
+				double lost = loc->cropDamage(envParams.cropDamageRate, envParams.cropDamageMax, envParams.preyCap);
+				if (loc->getState() == 2) { cropGrown += before; cropLost += lost; }   // 2 = a farmed field
+			}
+				}
 	}
 }
 
@@ -1353,11 +1360,11 @@ void AnasaziModel::setupEnvironment()
 	p.spinupYears    = (int)propOr(props, "env.spinup.years", p.spinupYears);
 	p.vegGrowth      = propOr(props, "veg.growth",  p.vegGrowth);
 	p.vegGrazing     = propOr(props, "veg.grazing", p.vegGrazing);
-	p.soilAffectsVeg = useSoilFertility;
+	p.soilAffectsVeg = useSoilFertility;                    // follow the soil feature's switch
 	p.preyStart      = propOr(props, "prey.start",  p.preyStart);
 	p.preyCap        = propOr(props, "prey.cap",    p.preyCap);
 	p.preyGrowth     = propOr(props, "prey.growth", p.preyGrowth);
-	p.preyMove       = propOr(props, "prey.move",   p.preyMove);       // follow the soil feature's switch
+	p.preyMove       = propOr(props, "prey.move",   p.preyMove);
 	p.predStart       = propOr(props, "pred.start",       p.predStart);
 	p.predMove        = propOr(props, "pred.move",        p.predMove);
 	p.predAttack      = propOr(props, "pred.attack",      p.predAttack);
@@ -1368,6 +1375,9 @@ void AnasaziModel::setupEnvironment()
 	p.huntRadius     = (int)propOr(props, "hunt.radius", p.huntRadius);
 	p.huntRate       = propOr(props, "hunt.rate",   p.huntRate);
 	p.huntMeat       = propOr(props, "hunt.meat.jackrabbit", p.huntMeat);
+	p.recordSpinup   = propOr(props, "env.record.spinup", 0) != 0;
+	p.cropDamageRate = propOr(props, "crop.damage.rate", p.cropDamageRate);   // NEW: default from ReactiveParams
+	p.cropDamageMax  = propOr(props, "crop.damage.max",  p.cropDamageMax);    // NEW
 
 	// 2. remember every tile once (tiles never move); vegetation was set in setZones
 	cells.assign(boardSizeX * boardSizeY, nullptr);
@@ -1396,19 +1406,17 @@ void AnasaziModel::setupEnvironment()
 			valleyTiles++;
 		}
 
-
-
-	// 3. let the environment settle before AD 800
-	for (int i = 0; i < p.spinupYears; i++)
-		ecologyYear(true);
-
-	// 4. output file, in the same folder as the other outputs
+	// 3. output file, opened before the spin-up so the spin-up can be recorded
 	reactiveOut.open(outputdir + "/reactive_environment.csv");
-	reactiveOut << "Year,MeanVegetation,MinVegetation,MeanPrey,TotalPrey,TotalPredators,PreyHunted" << std::endl;
+	reactiveOut << "Year,MeanVegetation,MinVegetation,MeanPrey,TotalPrey,TotalPredators,PreyHunted,CropLostFraction"   // NEW column
+	            << std::endl;
 
-	std::cout << "Reactive environment ON, level " << p.level
-	          << (p.level == 0 ? " (vegetation)" : p.level == 1 ? " (vegetation + prey)" : " (vegetation + prey + predators)")
-	          << std::endl;
+	// 4. let the environment settle before AD 800 (written as the years before start.year if recordSpinup)
+	for (int i = 0; i < p.spinupYears; i++)
+	{
+		ecologyYear(true);
+		if (p.recordSpinup) writeEnvironmentRow(param.startYear - p.spinupYears + i);
+	}
 }
 
 // one year of ecology
@@ -1419,7 +1427,7 @@ void AnasaziModel::ecologyYear(bool spinUp)
 	for (int z = 0; z < 9; z++)
 		f[z] = spinUp ? 1.0 : yieldFromPdsi(z, 2) / 821.0;
 
-	// level 1 and 2: prey (stage 2)
+	// level 1 and 2: prey
 	if (envParams.level >= 1)
 	{
 		movePrey();                                   // some prey spread to neighbouring tiles
@@ -1428,6 +1436,7 @@ void AnasaziModel::ecologyYear(bool spinUp)
 				cells[i]->growPrey(envParams);        // then breed, limited by vegetation
 	}
 
+	// level 2: predators
 	if (envParams.level >= 2)
 	{
 		movePredators();                              // some predators spread to neighbouring tiles
@@ -1464,39 +1473,6 @@ void AnasaziModel::movePrey()
 		cells[i]->prey += arriving[i];
 }
 
-
-
-// called every year from doPerTick when the switch is on
-void AnasaziModel::updateReactiveEnvironment()
-{
-	if (cells.empty())
-		return;                                   // not set up
-	ecologyYear(false);
-	householdsHunt();
-	writeEnvironmentRow();
-
-}
-
-void AnasaziModel::writeEnvironmentRow()
-{
-	double sum = 0, lowest = 1, preySum = 0, predSum = 0;
-	int n = 0;
-	for (size_t i = 0; i < cells.size(); i++)
-		if (cells[i]->isValley())
-		{
-			sum += cells[i]->vegetation;
-			lowest = std::min(lowest, cells[i]->vegetation);
-			preySum += cells[i]->prey;
-			predSum += cells[i]->predators;
-			n++;
-		}
-	reactiveOut << year << "," << (n ? sum / n : 0) << "," << lowest << std::endl;
-}
-		reactiveOut << year << "," << (n ? sum / n : 0) << "," << lowest << ","
-	            << (n ? preySum / n : 0) << "," << preySum << "," << predSum << ","
-	            << preyHunted << std::endl;
-}
-
 // a fraction of every tile's predators spreads evenly to its valley neighbours
 void AnasaziModel::movePredators()
 {
@@ -1512,6 +1488,39 @@ void AnasaziModel::movePredators()
 	}
 	for (size_t i = 0; i < cells.size(); i++)
 		cells[i]->predators += arriving[i];
+}
+
+// called every year from doPerTick when the switch is on
+// (crop damage itself happens in updateLocationProperties, right after each tile's yield is worked out)
+void AnasaziModel::updateReactiveEnvironment()
+{
+	if (cells.empty())
+		return;                                   // not set up
+	ecologyYear(false);
+	householdsHunt();
+	writeEnvironmentRow(year);
+}
+
+// one row of reactive_environment.csv
+void AnasaziModel::writeEnvironmentRow(int rowYear)
+{
+	double sum = 0, lowest = 1, preySum = 0, predSum = 0;
+	int n = 0;
+	for (size_t i = 0; i < cells.size(); i++)
+	{
+		if (cells[i]->isValley())
+		{
+			sum += cells[i]->vegetation;
+			lowest = std::min(lowest, cells[i]->vegetation);
+			preySum += cells[i]->prey;
+			predSum += cells[i]->predators;
+			n++;
+		}
+	}
+	double cropLostFraction = cropGrown > 0 ? cropLost / cropGrown : 0;   // NEW: share of the farmed harvest prey ate this year
+	reactiveOut << rowYear << "," << (n ? sum / n : 0) << "," << lowest << ","
+	            << (n ? preySum / n : 0) << "," << preySum << "," << predSum << ","
+	            << preyHunted << "," << cropLostFraction << std::endl;   // NEW value at the end
 }
 
 // every household takes a share of the prey within hunt.radius of its home; the meat goes into its food store

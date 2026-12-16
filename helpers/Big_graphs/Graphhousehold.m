@@ -78,13 +78,9 @@ function [years, counts] = householdCounts(T)
 % Number of households in each year, from one seed's household table.
 names = string(T.Properties.VariableNames);
 yc = find(contains(lower(names), "year"), 1);
-if isempty(yc)
-    error('household.csv has no Year column. Its columns are: %s', strjoin(names, ', '));
-end
 yr = T{:, yc};
 if numel(unique(yr)) == numel(yr)                        % one row per year: the count is a column
     cc = find(contains(lower(names), "household") & ~contains(lower(names), "id"), 1);
-    if isempty(cc), cc = find((1:width(T)) ~= yc, 1); end
     years = yr; counts = T{:, cc};
 else                                                     % one row per household per year: count rows
     [counts, years] = groupcounts(yr);
