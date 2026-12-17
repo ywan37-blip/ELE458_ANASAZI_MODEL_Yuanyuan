@@ -1490,9 +1490,7 @@ void AnasaziModel::writeEnvironmentRow()
 			predSum += cells[i]->predators;
 			n++;
 		}
-	reactiveOut << year << "," << (n ? sum / n : 0) << "," << lowest << std::endl;
-}
-		reactiveOut << year << "," << (n ? sum / n : 0) << "," << lowest << ","
+	reactiveOut << year << "," << (n ? sum / n : 0) << "," << lowest << ","
 	            << (n ? preySum / n : 0) << "," << preySum << "," << predSum << ","
 	            << preyHunted << std::endl;
 }

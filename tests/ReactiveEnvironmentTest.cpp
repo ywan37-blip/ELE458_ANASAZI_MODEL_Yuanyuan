@@ -78,7 +78,7 @@ static bool readVegetationResults(
     std::string line;
 
     if (!std::getline(file, line) ||
-        line != "Year,MeanVegetation,MinVegetation")
+        line != "Year,MeanVegetation,MinVegetation,MeanPrey,TotalPrey,TotalPredators,PreyHunted")
     {
         return false;
     }
@@ -91,18 +91,22 @@ static bool readVegetationResults(
 
         VegetationRecord record;
 
-        char c1, c2, extra;
+        char c1, c2, c3, c4, c5, c6, extra;
+        double meanPrey, totalPrey, totalPredators, preyHunted;
 
         if (!(row >> record.year >> c1
                   >> record.mean >> c2
-                  >> record.minimum)
+                  >> record.minimum >> c3
+                  >> meanPrey >> c4 >> totalPrey >> c5
+                  >> totalPredators >> c6 >> preyHunted)
             || (row >> extra))
         {
             return false;
         }
 
         // Verify format and chronological order
-        if (c1 != ',' || c2 != ',' ||
+        if (c1 != ',' || c2 != ',' || c3 != ',' ||
+            c4 != ',' || c5 != ',' || c6 != ',' ||
             record.year != expectedYear)
         {
             return false;
@@ -110,7 +114,9 @@ static bool readVegetationResults(
 
         // Verify finite values
         if (!std::isfinite(record.mean) ||
-            !std::isfinite(record.minimum))
+            !std::isfinite(record.minimum) ||
+            !std::isfinite(meanPrey) || !std::isfinite(totalPrey) ||
+            !std::isfinite(totalPredators) || !std::isfinite(preyHunted))
         {
             return false;
         }
