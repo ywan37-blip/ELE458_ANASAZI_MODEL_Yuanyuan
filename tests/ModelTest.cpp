@@ -1,4 +1,7 @@
 #include "Tests.h"
+#include "Location.h"
+#include <algorithm>
+#include <set>
 #include <cstdlib>
 #include <cmath>
 #include <fstream>
@@ -107,6 +110,10 @@ bool testSoilFixedWindow() {
         {"end.year", "801"},
         {"random.seed", "1"},
         {"viewer.output", "true"},
+        {"feature.trust.network", "false"},
+        {"feature.reactive.environment", "false"},
+        {"feature.soil.fertility", "false"},
+        {"test.fixed.soil.on", "true"},
         {"test.mode", "1"},
         {"test.window.x", "8"},
         {"test.window.y", "94"},
@@ -121,7 +128,7 @@ bool testSoilFixedWindow() {
     std::string line;
     if (!std::getline(cells, line)) return false;
 
-    int inWindowCount = 0;
+    std::set<std::pair<int, int>> window;
     int outWindowDifferent = 0;
 
     while (std::getline(cells, line)) {
@@ -131,16 +138,17 @@ bool testSoilFixedWindow() {
         int y = std::stoi(cols[1]);
         double soil = std::stod(cols[4]);
 
+        if (!std::isfinite(soil)) return false;
         bool inWin = (x >= 8 && x < 13 && y >= 94 && y < 99);
         if (inWin) {
             if (std::fabs(soil - 2.5) > 1e-6) return false;
-            ++inWindowCount;
+            if (!window.emplace(x, y).second) return false;
         } else if (std::fabs(soil - 2.5) > 1e-6) {
             ++outWindowDifferent;
         }
     }
 
-    return inWindowCount == 25 && outWindowDifferent > 0;
+    return !cells.bad() && window.size() == 25 && outWindowDifferent > 0;
 }
 
 // Test 2: Verify expected yield scales linearly with soilQuality under fixed harvest
@@ -151,11 +159,16 @@ bool testSoilYieldScaling() {
         {"end.year", "800"},
         {"random.seed", "1"},
         {"viewer.output", "true"},
+        {"feature.trust.network", "false"},
+        {"feature.reactive.environment", "false"},
+        {"feature.soil.fertility", "false"},
+        {"test.fixed.soil.on", "true"},
         {"test.mode", "1"},
         {"test.window.x", "8"},
         {"test.window.y", "94"},
         {"test.window.width", "5"},
         {"test.window.height", "5"},
+        {"test.fixed.harvest.on", "true"},
         {"test.fixed.harvest", "1000"}
     };
 
@@ -176,7 +189,7 @@ bool testSoilYieldScaling() {
             if (cols.size() < 6) continue;
             int x = std::stoi(cols[1]);
             int y = std::stoi(cols[2]);
-            if (x == targetX && y == targetY) {
+            if (cols[0] == "800" && x == targetX && y == targetY) {
                 outYield = std::stoi(cols[3]);
                 return true;
             }
@@ -189,128 +202,133 @@ bool testSoilYieldScaling() {
         return false;
     }
 
+    std::cout << "Yield at soil 1.5 and 2.5: " << yieldLow << ", " << yieldHigh << '\n';
     return std::abs(yieldLow - 1500) <= 2 && std::abs(yieldHigh - 2500) <= 2;
 }
 
-// Test 3: Verify farmed cells (state == 2) degrade by soil.degradation and clamp at soil.min.quality
-bool testSoilDegradationAndFloor() {
-    std::string dir;
-    std::map<std::string, std::string> settings = {
-        {"start.year", "800"},
-        {"end.year", "810"},
-        {"random.seed", "1"},
-        {"viewer.output", "true"},
-        {"feature.soil.fertility", "true"},
-        {"soil.degradation", "0.20"},
-        {"soil.recovery", "0.05"},
-        {"soil.min.quality", "0.50"},
-        {"test.mode", "0"}
-    };
-
-    if (!runCustomSimulation(settings, dir)) return false;
-
-    // Read initial soil_quality per cell from cells.csv
-    std::map<std::pair<int, int>, double> initSoil;
-    {
-        std::ifstream cf(dir + "/cells.csv");
-        std::string line;
-        if (!std::getline(cf, line)) return false;
-        while (std::getline(cf, line)) {
-            auto cols = splitCsv(line);
-            if (cols.size() < 5) continue;
-            initSoil[{std::stoi(cols[0]), std::stoi(cols[1])}] = std::stod(cols[4]);
-        }
-    }
-
-    // Track state transitions in cell_years.csv
-    std::ifstream f(dir + "/cell_years.csv");
-    std::string line;
-    if (!std::getline(f, line)) return false;
-
-    std::map<std::pair<int, int>, std::vector<std::pair<int, int>>> history;
-    while (std::getline(f, line)) {
-        auto cols = splitCsv(line);
-        if (cols.size() < 6) continue;
-        int x = std::stoi(cols[1]);
-        int y = std::stoi(cols[2]);
-        int yield = std::stoi(cols[3]);
-        int state = std::stoi(cols[5]);
-        history[{x, y}].push_back({state, yield});
-    }
-
-    bool verifiedDegradation = false;
-    bool verifiedFloor = false;
-
-    for (const auto& entry : history) {
-        const auto& coord = entry.first;
-        const auto& seq = entry.second;
-        if (seq.size() < 5 || !initSoil.count(coord)) continue;
-
-        int consecutiveFarmed = 0;
-        for (size_t t = 0; t < seq.size(); ++t) {
-            if (seq[t].first == 2) {
-                ++consecutiveFarmed;
-                if (consecutiveFarmed >= 2) verifiedDegradation = true;
-                if (consecutiveFarmed >= 5) verifiedFloor = true;
-            } else {
-                consecutiveFarmed = 0;
-            }
-        }
-    }
-
-    return verifiedDegradation && verifiedFloor;
+// SOIL-03 to SOIL-05 exercise the actual Location update without random
+// household decisions. The constructor takes an offset from 1.0.
+static bool checkQuality(Location& cell, double expected) {
+    const double actual = cell.getSoilQuality();
+    std::cout << "Expected soil: " << expected << ", actual: " << actual << '\n';
+    return std::isfinite(actual) && std::abs(actual - expected) < 1e-8;
 }
 
-// Test 4: Verify fallow cells (state == 0) recover by soil.recovery after being farmed
+bool testSoilDegradation() {
+    Location cell(repast::AgentId(0, 0, 0), 0.0);
+    cell.setState(2);
+    for (double expected : {0.80, 0.60}) {
+        cell.updateSoilQuality(0.20, 0.05, 0.50);
+        if (!checkQuality(cell, expected)) return false;
+    }
+    return true;
+}
+
+bool testSoilMinimum() {
+    Location cell(repast::AgentId(0, 0, 0), 0.0);
+    cell.setState(2);
+    // A non-default floor catches an implementation hard-coded to 0.50.
+    for (double expected : {0.80, 0.65, 0.65}) {
+        cell.updateSoilQuality(0.20, 0.05, 0.65);
+        if (!checkQuality(cell, expected)) return false;
+    }
+    return true;
+}
+
 bool testSoilFallowRecovery() {
+    Location cell(repast::AgentId(0, 0, 0), 0.10);
+    cell.setState(2);
+    cell.updateSoilQuality(0.35, 0.10, 0.50);
+    if (!checkQuality(cell, 0.75)) return false;
+
+    cell.setState(0);
+    for (double expected : {0.85, 0.95, 1.05, 1.10, 1.10}) {
+        cell.updateSoilQuality(0.35, 0.10, 0.50);
+        if (!checkQuality(cell, expected)) return false;
+    }
+    return true;
+}
+
+// SOIL-06: check that the switch and rates reach the model's yearly update.
+static bool checkSoilRun(bool enabled) {
+    const int lastYear = 815;
     std::string dir;
-    std::map<std::string, std::string> settings = {
-        {"start.year", "800"},
-        {"end.year", "815"},
-        {"random.seed", "1"},
-        {"viewer.output", "true"},
-        {"feature.soil.fertility", "true"},
-        {"soil.degradation", "0.35"},
-        {"soil.recovery", "0.10"},
-        {"soil.min.quality", "0.50"},
-        {"test.mode", "0"}
+    if (!runCustomSimulation({
+        {"start.year", "800"}, {"end.year", std::to_string(lastYear)},
+        {"random.seed", "1"}, {"test.mode", "0"}, {"viewer.output", "true"},
+        {"feature.trust.network", "false"}, {"feature.reactive.environment", "false"},
+        {"feature.soil.fertility", enabled ? "true" : "false"},
+        {"soil.degradation", "0.35"}, {"soil.recovery", "0.10"},
+        {"soil.min.quality", "0.50"}
+    }, dir)) return false;
+
+    std::cout << "Soil " << (enabled ? "ON" : "OFF") << ": " << dir << '\n';
+    struct Record {
+        double initial, previous;
+        int nextYear;
     };
-
-    if (!runCustomSimulation(settings, dir)) return false;
-
-    std::ifstream f(dir + "/cell_years.csv");
+    std::map<std::pair<int, int>, Record> fields;
+    std::ifstream cells(dir + "/cells.csv");
     std::string line;
-    if (!std::getline(f, line)) return false;
-
-    std::map<std::pair<int, int>, std::vector<int>> stateHistory;
-    while (std::getline(f, line)) {
-        auto cols = splitCsv(line);
-        if (cols.size() < 6) continue;
-        int x = std::stoi(cols[1]);
-        int y = std::stoi(cols[2]);
-        int state = std::stoi(cols[5]);
-        stateHistory[{x, y}].push_back(state);
+    if (!std::getline(cells, line) || line != "x,y,zone,maize_zone,soil_quality")
+        return false;
+    while (std::getline(cells, line)) {
+        auto c = splitCsv(line);
+        if (c.size() != 5) return false;
+        // Water-only cells may be omitted in dry years. Arable cells are
+        // always exported, so all 16 consecutive observations must exist.
+        if (std::stoi(c[3]) < 2) continue;
+        const auto key = std::make_pair(std::stoi(c[0]), std::stoi(c[1]));
+        const double q = std::stod(c[4]);
+        if (!std::isfinite(q) || !fields.emplace(key, Record{q, q, 800}).second)
+            return false;
     }
+    if (cells.bad() || fields.empty()) return false;
 
-    // Verify that degraded fields (state 2 -> 0) enter fallow recovery and can later be re-farmed (0 -> 2)
-    bool verifiedAbandonToFallow = false;
-    bool verifiedRefarmedAfterRecovery = false;
+    std::ifstream years(dir + "/cell_years.csv");
+    if (!std::getline(years, line) || line != "year,x,y,yield,water,state,soil_quality")
+        return false;
+    int farmed = 0, decreases = 0, increases = 0;
+    // Both input and output values are rounded to six significant digits.
+    const double tol = 1.1e-5;
+    while (std::getline(years, line)) {
+        auto c = splitCsv(line);
+        if (c.size() != 7) return false;
+        const int year = std::stoi(c[0]), x = std::stoi(c[1]), y = std::stoi(c[2]);
+        auto it = fields.find({x, y});
+        if (it == fields.end()) continue;
+        Record& field = it->second;
+        const int state = std::stoi(c[5]);
+        const double actual = std::stod(c[6]);
+        if (year != field.nextYear || state < 0 || state > 2) return false;
 
-    for (const auto& entry : stateHistory) {
-        const auto& states = entry.second;
-        bool wasFarmed = false;
-        bool wentFallow = false;
-        for (int s : states) {
-            if (s == 2 && !wasFarmed) {
-                wasFarmed = true;
-            } else if (wasFarmed && s == 0) {
-                wentFallow = true;
-                verifiedAbandonToFallow = true;
-            } else if (wentFallow && s == 2) {
-                verifiedRefarmedAfterRecovery = true;
-            }
+        // doPerTick updates soil before exporting this year's state.
+        double expected = enabled ? field.previous : field.initial;
+        if (state == 2) {
+            ++farmed;
+            if (enabled) expected = std::max(0.50, field.previous - 0.35);
+        } else if (enabled && state == 0 && field.previous < field.initial) {
+            expected = std::min(field.initial, field.previous + 0.10);
         }
+        if (!std::isfinite(actual) || std::abs(actual - expected) > tol) {
+            std::cerr << "Year " << year << " cell (" << x << "," << y
+                      << ") expected " << expected << ", got " << actual << '\n';
+            return false;
+        }
+        if (actual < field.previous - tol) ++decreases;
+        if (actual > field.previous + tol) ++increases;
+        field.previous = actual;
+        ++field.nextYear;
     }
+    for (const auto& entry : fields)
+        if (entry.second.nextYear != lastYear + 1) return false;
 
-    return verifiedAbandonToFallow && verifiedRefarmedAfterRecovery;
+    std::cout << fields.size() << " arable cells, " << decreases
+              << " decreases, " << increases << " increases\n";
+    if (years.bad() || farmed == 0) return false;
+    return enabled ? (decreases > 0 && increases > 0) : (decreases == 0 && increases == 0);
+}
+
+bool testSoilSwitch() {
+    return checkSoilRun(false) && checkSoilRun(true);
 }

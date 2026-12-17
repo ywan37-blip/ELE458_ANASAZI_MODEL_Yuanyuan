@@ -3,6 +3,7 @@
 #include <fstream>
 #include <string>
 #include <ctime>
+#include <cstdlib>
 #include <exception>
 
 struct TestCase {
@@ -24,10 +25,12 @@ int runTests() {
     // Add new tests here
     TestCase tests[] = {
         TestCase{"Model runs", testModelRuns},
-        TestCase{"Soil fixed window initialization", testSoilFixedWindow},
-        TestCase{"Soil yield linear scaling", testSoilYieldScaling},
-        TestCase{"Soil degradation and min floor", testSoilDegradationAndFloor},
-        TestCase{"Soil fallow recovery and max cap", testSoilFallowRecovery},
+        TestCase{"SOIL-01 Fixed window initialisation", testSoilFixedWindow},
+        TestCase{"SOIL-02 Yield scaling", testSoilYieldScaling},
+        TestCase{"SOIL-03 Farmed soil degradation", testSoilDegradation},
+        TestCase{"SOIL-04 Minimum soil quality", testSoilMinimum},
+        TestCase{"SOIL-05 Fallow recovery and upper limit", testSoilFallowRecovery},
+        TestCase{"SOIL-06 Soil fertility switch", testSoilSwitch},
         TestCase{"MSE calculation", testMSE},
 
         TestCase{"VEG-01 Initialisation", testVegetationInitialisation},
@@ -55,16 +58,13 @@ int runTests() {
         TestCase{"Trust: same seed gives same result", testTrustRepeatable},
         TestCase{"Trust: hypothesis (fewer households lost)", testTrustHypothesis}
     };
-      
-      
-      
-      
-  
 
-    int total = sizeof(tests) / sizeof(tests[0]);
+    const char* filter = std::getenv("SOIL_ONLY");
+    const bool soilOnly = filter && std::string(filter) == "1";
+    int total = 0;
     int passed = 0;
 
-    std::ofstream csv("tests/TestResults.csv");
+    std::ofstream csv(soilOnly ? "tests/SoilResults.csv" : "tests/TestResults.csv");
 
     if (!csv) {
         std::cerr << "Cannot open test results file\n";
@@ -75,11 +75,13 @@ int runTests() {
 
     std::string date = getCurrentDate();
 
-    for (int i = 0; i < total; ++i) {
+    for (const auto& entry : tests) {
+        if (soilOnly && entry.name.find("SOIL-") != 0) continue;
+        ++total;
         bool result = false;
 
         try {
-            result = tests[i].test();
+            result = entry.test();
         } catch (const std::exception& e) {
             std::cerr << e.what() << '\n';
         } catch (...) {
@@ -92,11 +94,11 @@ int runTests() {
             ++passed;
         }
 
-        std::cout << tests[i].name
+        std::cout << entry.name
                   << ": " << status << '\n';
 
         csv << date << ","
-            << tests[i].name << ","
+            << entry.name << ","
             << status << '\n';
     }
 
@@ -113,5 +115,5 @@ int runTests() {
     std::cout << "Tests failed: "
               << total - passed << '\n';
 
-    return passed == total ? 0 : 1;
+    return total > 0 && passed == total ? 0 : 1;
 }

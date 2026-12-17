@@ -30,10 +30,13 @@ bool testTrustUpdates();
 bool testTrustThetaZero();
 bool testTrustRepeatable();
 bool testTrustHypothesis();
-bool testModelRuns();
+
+// Soil fertility
 bool testSoilFixedWindow();
 bool testSoilYieldScaling();
-bool testSoilDegradationAndFloor();
+bool testSoilDegradation();
+bool testSoilMinimum();
 bool testSoilFallowRecovery();
+bool testSoilSwitch();
 
 #endif
